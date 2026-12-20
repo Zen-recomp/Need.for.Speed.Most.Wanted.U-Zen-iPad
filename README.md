@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
 </p>
 
-**Need.for.Speed.Most.Wanted.U-Zen-iPad** brings the **full 2012 console/PC open-world *Need for Speed: Most Wanted*** (Fairhaven free-roam, Wii U edition — **not** the stripped-down mobile version that was on the iOS App Store) natively to **iPadOS** via ahead-of-time static recompilation to ARM64 — **no emulator, no JIT, no jailbreak, and no paid Apple Developer account required**. It runs on a native **Metal** renderer with **Apple Game Mode**, **async shader compilation**, and **Apple MetalFX Frame Interpolation**, holding a **stable 59–60 fps** on an M1 iPad.
+**Need.for.Speed.Most.Wanted.U-Zen-iPad** brings the **full 2012 console/PC open-world *Need for Speed: Most Wanted*** (Fairhaven free-roam, Wii U edition — **not** the stripped-down mobile version that was on the iOS App Store) natively to **iPadOS** via ahead-of-time static recompilation to ARM64 — **no emulator, no JIT, no jailbreak, and no paid Apple Developer account required**. It runs on a native **Metal** renderer with **Apple Game Mode**, **async shader compilation**, and **Apple MetalFX Frame Interpolation**, holding a **stable 59–60 fps** on an **iPad Pro 11-inch (M1)**.
 
 > [!IMPORTANT]
 > **This repository contains no copyrighted game files, code, assets, or pre-built `.ipa` binaries.** You build the `.ipa` locally on your own Mac from your own legally obtained copy of *Need for Speed: Most Wanted U* (2012, Wii U), then sideload it onto your iPad. Built `.ipa` files and generated code must never be redistributed.
@@ -36,7 +36,7 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 ## Table of Contents
 
 - [Features](#features)
-- [Performance on M1 iPad](#performance-on-m1-ipad)
+- [Performance on iPad Pro 11-inch (M1)](#performance-on-ipad-pro-11-inch-m1)
 - [What you need](#what-you-need)
 - [Building your IPA](#building-your-ipa)
 - [Sideloading & adding your game file](#sideloading--adding-your-game-file)
@@ -62,13 +62,13 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 
 ---
 
-## Performance on M1 iPad
+## Performance on iPad Pro 11-inch (M1)
 
-Tested on an **M1 iPad (8 GB RAM, iPadOS 27.0, free Apple ID sideload)**:
+Tested on an **iPad Pro 11-inch (M1, 8 GB RAM, iPadOS 27.0, free Apple ID sideload)**:
 
 - **Frame Gen 60 + 720p + MetalFX Spatial ON (Recommended):** Holds a **stable ~59–60 fps** with significantly lower heat on a fanless iPad (30 Hz simulation + Apple MetalFX optical-flow frame generation).
 - **Native 60 + 720p:** Full 60 Hz simulation; holds 60 fps while cool and stays smooth with PGO + Game Mode.
-- **Native 60 + 1080p:** Sharpest output; heavier on GPU thermals during long sessions on fanless M1 iPads.
+- **Native 60 + 1080p:** Sharpest output; heavier on GPU thermals during long sessions on the fanless M1 iPad Pro.
 
 ---
 
@@ -152,7 +152,7 @@ Pair any **Xbox**, **DualSense**, **DualShock 4**, or **MFi** controller via Blu
 
 ## Known limitations
 
-- **Beta v1:** Primarily tested on an **M1 iPad (8 GB, iPadOS 27.0)**. Devices with less than 6–8 GB RAM may hit iPadOS memory limits (the Wii U MEM2 + MEM1 mapping requires ~1.1 GB contiguous memory).
+- **Beta v1:** Primarily tested on an **iPad Pro 11-inch (M1, 8 GB, iPadOS 27.0)**. Devices with less than 6–8 GB RAM may hit iPadOS memory limits (the Wii U MEM2 + MEM1 mapping requires ~1.1 GB contiguous memory).
 - **On-screen touch & gyro controls are experimental:** Physical controllers provide the best experience today while touch ergonomics and gyro tuning continue to be refined.
 - **Frame Gen 60 requires iPadOS 26+:** Uses Apple's native `MTLFXFrameInterpolator`; older iPadOS 17–18 versions fall back cleanly to 30 fps (use **Native 60** on iPadOS 17–18).
 - **Offline single-player only:** Online multiplayer, Autolog, and Wii U GamePad second-screen features are not supported.
