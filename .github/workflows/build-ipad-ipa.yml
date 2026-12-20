@@ -1,0 +1,141 @@
+name: Build iPad IPA (Private Repo Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "iOS Bundle Identifier"
+        required: false
+        default: "local.nfs.ipad.game"
+      use_pgo:
+        description: "Enable M1 PGO speed profile (recommended)"
+        type: boolean
+        default: true
+
+jobs:
+  build-ipad-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Enforce private repository (legal safety guard)
+        run: |
+          if [ "${{ github.event.repository.private }}" != "true" ]; then
+            echo "::error::Refusing to run on a PUBLIC repository. Copy this repository into a PRIVATE repo on your own GitHub account so your Hawaii.rpx and compiled IPA stay strictly private."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify private/Hawaii.rpx
+        run: |
+          RPX="private/Hawaii.rpx"
+          if [ ! -f "$RPX" ]; then
+            echo "::error::Missing $RPX. Extract code/Hawaii.rpx (~16 MB) from your own US v0 nfsmwu.wua and upload it to private/Hawaii.rpx in your PRIVATE repository."
+            exit 1
+          fi
+          EXPECTED="074e1eef1bc4b3f064a249a2918daa6ea120c43e41aa7b0a3f52620c650dc785"
+          ACTUAL="$(shasum -a 256 "$RPX" | awk '{print $1}')"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::Hawaii.rpx SHA-256 mismatch (got $ACTUAL, expected US v0 base game $EXPECTED)."
+            exit 1
+          fi
+          echo "Verified US v0 Hawaii.rpx"
+
+      - name: Install build tools (cmake, zstd)
+        run: |
+          brew install cmake zstd
+
+      - name: Download & verify open-source iOS dependencies
+        run: |
+          mkdir -p build-ipad
+          DEPS_URL="https://github.com/Zen-recomp/Need.for.Speed.Most.Wanted.U-Zen-iPad/releases/download/v1.0.0-beta.1/device-deps-full.tar.gz"
+          curl -fsSL "$DEPS_URL" -o build-ipad/device-deps-full.tar.gz
+          EXPECTED="2eda87d2a5cb7eed549152ae73fa71ba1378fd84aaeadb1bc5614d6376fd1178"
+          ACTUAL="$(shasum -a 256 build-ipad/device-deps-full.tar.gz | awk '{print $1}')"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::device-deps-full.tar.gz SHA-256 mismatch!"
+            exit 1
+          fi
+          tar -xzf build-ipad/device-deps-full.tar.gz -C build-ipad
+
+      - name: Build cafe-recomp & translate PowerPC to C++
+        run: |
+          MAC_SDK="$(xcrun --sdk macosx --show-sdk-path)"
+          MAC_CXX="$(xcrun --sdk macosx -f clang++)"
+          mkdir -p build-ipad/host-tools build-ipad/generated
+          SRC="runtime/recomp/src"
+          "$MAC_CXX" -isysroot "$MAC_SDK" -arch arm64 -std=c++20 -O2 \
+            -Iruntime/runtime/include -I"$SRC" \
+            "$SRC"/{rpx,ppc,function_table,program,codegen,text,recompile_main}.cpp \
+            -lz -o build-ipad/host-tools/cafe-recomp
+          ./build-ipad/host-tools/cafe-recomp private/Hawaii.rpx \
+            --output build-ipad/generated --direct-calls --fp-lean
+
+      - name: Compile iPadOS arm64 binary & pack unsigned IPA
+        env:
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+          USE_PGO: ${{ inputs.use_pgo }}
+        run: |
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          CC="$(xcrun --sdk iphoneos -f clang)"
+          CXX="$(xcrun --sdk iphoneos -f clang++)"
+          FLAGS="-O3 -DNDEBUG -mcpu=apple-m1"
+          if [ "$USE_PGO" = "true" ] && [ -f pgo/nfs.profdata.zst ]; then
+            zstd -d -f pgo/nfs.profdata.zst -o build-ipad/nfs.profdata
+            FLAGS="$FLAGS -fprofile-instr-use=$PWD/build-ipad/nfs.profdata -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-profile-instr-missing"
+          fi
+          cmake -G "Unix Makefiles" \
+            -S "$PWD/runtime" \
+            -B "$PWD/build-ipad/make-ios" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DCMAKE_OSX_SYSROOT="$SDK" \
+            -DCMAKE_C_COMPILER="$CC" \
+            -DCMAKE_CXX_COMPILER="$CXX" \
+            -DCMAKE_OBJCXX_COMPILER="$CXX" \
+            -DCMAKE_C_FLAGS_RELEASE="$FLAGS" \
+            -DCMAKE_CXX_FLAGS_RELEASE="$FLAGS" \
+            -DCMAKE_OBJCXX_FLAGS_RELEASE="$FLAGS" \
+            -DNFS_IOS=ON \
+            -DNFS_IOS_RUNTIME_OBJECTS=ON \
+            -DNFS_IOS_PREFIX="$PWD/build-ipad/device-deps" \
+            -DTTT2_GENERATED_DIR="$PWD/build-ipad/generated" \
+            -DCMAKE_PREFIX_PATH="$PWD/build-ipad/device-deps"
+          cmake --build "$PWD/build-ipad/make-ios" --target ttt2 -j "$(sysctl -n hw.ncpu)"
+
+          APP="$PWD/build-ipad/make-ios/ipad/ttt2.app"
+          python3 - ios/Runtime.plist "$APP/Info.plist" "$BUNDLE_ID" << 'PY'
+          import sys
+          src, dst, bid = sys.argv[1], sys.argv[2], sys.argv[3]
+          with open(src, 'r', encoding='utf-8') as f:
+              txt = f.read()
+          for k, v in [
+              ('$(EXECUTABLE_NAME)', 'ttt2'),
+              ('$(PRODUCT_NAME)', 'ttt2'),
+              ('$(PRODUCT_BUNDLE_IDENTIFIER)', bid),
+              ('$(NFS_DISPLAY_NAME)', 'Need for Speed™ Most Wanted'),
+          ]:
+              txt = txt.replace(k, v)
+          assert '$(' not in txt
+          with open(dst, 'w', encoding='utf-8') as f:
+              f.write(txt)
+          PY
+          printf 'APPL????' > "$APP/PkgInfo"
+          plutil -lint "$APP/Info.plist"
+          lipo -info "$APP/ttt2"
+
+          mkdir -p build-ipad/ipa-stage/Payload
+          cp -R "$APP" build-ipad/ipa-stage/Payload/ttt2.app
+          (cd build-ipad/ipa-stage && zip -qry "$PWD/../NFS-Most-Wanted-iPad-unsigned.ipa" Payload)
+          unzip -tq build-ipad/NFS-Most-Wanted-iPad-unsigned.ipa
+          shasum -a 256 build-ipad/NFS-Most-Wanted-iPad-unsigned.ipa
+
+      - name: Upload personal unsigned IPA (1-day private artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: NFS-Most-Wanted-iPad-unsigned
+          path: build-ipad/NFS-Most-Wanted-iPad-unsigned.ipa
+          retention-days: 1

@@ -92,7 +92,16 @@ Tested on an **M1 iPad (8 GB RAM, iPadOS 27.0, free Apple ID sideload)**:
 
 ## Building your IPA
 
-On your Apple Silicon Mac:
+> [!TIP]
+> **Using an AI coding assistant (Claude Code, Codex, Antigravity, Cursor)?**
+> Just point your AI at this repository and your own `nfsmwu.wua` file — it can run the entire build (either on your Mac or via a **private** GitHub Actions workflow if you're on Windows) and walk you through sideloading with Sideloadly!
+>
+> Example prompt:
+> ```text
+> Follow https://github.com/Zen-recomp/Need.for.Speed.Most.Wanted.U-Zen-iPad to build my personal NFS-Most-Wanted-iPad-unsigned.ipa from my local nfsmwu.wua (keep my game file and built IPA strictly private/local) and help me sideload it onto my iPad.
+> ```
+
+### Option A — On an Apple Silicon Mac (fastest, ~12 min)
 
 ```sh
 git clone https://github.com/Zen-recomp/Need.for.Speed.Most.Wanted.U-Zen-iPad.git
@@ -101,10 +110,19 @@ cd Need.for.Speed.Most.Wanted.U-Zen-iPad
 ```
 
 The script automatically:
-1. Builds the 10 open-source static `ios-arm64` libraries (`shaderc`, `SPIRV-Cross`, `SDL3`, `zstd`, `ZArchive`, `addrlib`, `h264bsd`).
+1. Downloads and SHA-256-verifies the 10 pre-built open-source static `ios-arm64` libraries (`device-deps-full.tar.gz`, 7.5 MB — or set `NFS_BUILD_DEPS_FROM_SOURCE=1` to compile them from source).
 2. Verifies your US v0 `.wua` and statically recompiles the game into C++ (`--direct-calls --fp-lean`).
-3. Compiles the iPadOS `arm64` binary with `-mcpu=apple-m1` and the driving PGO profile (~15–25 minutes on an M1 Mac).
+3. Compiles the iPadOS `arm64` binary with `-mcpu=apple-m1` and the driving PGO profile (~12 minutes on an M1 Mac).
 4. Packages and verifies `build-ipad/NFS-Most-Wanted-iPad-unsigned.ipa`.
+
+### Option B — No Mac (Windows / Linux via Private GitHub Actions, ~6–8 min)
+
+You do **not** need a Mac or to upload the 4.5 GB `.wua` — compiling the `.ipa` only needs the **16 MB `code/Hawaii.rpx`** file from your own copy (the `.wua` stays on your PC and copies straight to your iPad):
+
+1. Create a **private** copy of this repository on your own GitHub account *(the workflow automatically refuses to run on public repos so your game files stay strictly private)*.
+2. Extract `code/Hawaii.rpx` (~16 MB) from your own US v0 `.wua` (e.g. via Cemu Title Manager or `wua_extract`) and place it at `private/Hawaii.rpx` inside your **private** repo.
+3. Open **Actions → Build iPad IPA (Private Repo Only) → Run workflow** (uses GitHub's free `macos-15` Apple Silicon runner + pre-built open-source `device-deps-full.tar.gz`).
+4. Download your personal `NFS-Most-Wanted-iPad-unsigned.ipa` artifact (auto-expires after 1 day), delete `private/Hawaii.rpx`, and sideload the `.ipa` from Windows using **Sideloadly**.
 
 ---
 

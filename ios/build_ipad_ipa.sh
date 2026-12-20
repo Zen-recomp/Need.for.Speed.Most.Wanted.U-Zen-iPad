@@ -52,6 +52,21 @@ fi
 
 echo "=== [1/5] Static iOS dependencies ==="
 prefix="$work/device-deps"
+deps_url="https://github.com/Zen-recomp/Need.for.Speed.Most.Wanted.U-Zen-iPad/releases/download/v1.0.0-beta.1/device-deps-full.tar.gz"
+deps_sha="2eda87d2a5cb7eed549152ae73fa71ba1378fd84aaeadb1bc5614d6376fd1178"
+if [[ ! -f "$prefix/lib/libshaderc_combined.a" || ! -f "$prefix/lib/libzarchive.a" ]]; then
+    if [[ "${NFS_BUILD_DEPS_FROM_SOURCE:-0}" != "1" ]] && command -v curl >/dev/null; then
+        echo "Downloading pre-built open-source iOS dependencies (7.5 MB)..."
+        if curl -fsSL "$deps_url" -o "$work/device-deps-full.tar.gz" && \
+           [[ "$(shasum -a 256 "$work/device-deps-full.tar.gz" | awk '{print $1}')" == "$deps_sha" ]]; then
+            tar -xzf "$work/device-deps-full.tar.gz" -C "$work"
+            rm -f "$work/device-deps-full.tar.gz"
+        else
+            echo "Download failed or hash mismatch; building dependencies from source..."
+            rm -f "$work/device-deps-full.tar.gz"
+        fi
+    fi
+fi
 if [[ ! -f "$prefix/lib/libshaderc_combined.a" || ! -f "$prefix/lib/libzarchive.a" ]]; then
     NFS_IOS_DEPS_WORK="$work/deps-build" "$here/build_deps_ios.sh" "$prefix"
 fi
