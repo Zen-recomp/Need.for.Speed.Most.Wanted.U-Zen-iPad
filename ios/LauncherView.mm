@@ -316,7 +316,7 @@ UIView *chip(NSString *text) {
     stripe.opaque=NO; stripe.backgroundColor=UIColor.clearColor; stripe.contentMode=UIViewContentModeRedraw;
     [stripe.heightAnchor constraintEqualToConstant:6].active=YES;
 
-    UILabel *edition=NFSText(@"Full 2012 Fairhaven open-world game (Wii U recomp) — not the mobile App Store version.",13,NO);
+    UILabel *edition=NFSText(@"Full 2012 Fairhaven open-world edition • Native Apple Silicon recompilation.",13,NO);
     edition.textColor=NFSMuted();
 
     UIStackView *badges=NFSStack(@[chip(@"METAL"),chip(@"FRAME GEN 60"),chip(@"GAME MODE")],8,YES);
