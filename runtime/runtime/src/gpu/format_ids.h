@@ -1,0 +1,83 @@
+#pragma once
+#include <cstdint>
+
+// Private numeric IDs for the shared GX2 table. No driver API or SDK.
+// Keep the existing spellings so Metal and desktop use one lookup table.
+namespace cafe::gpu {
+using VkFormat = uint32_t;
+inline constexpr VkFormat VK_FORMAT_A1B5G5R5_UNORM_PACK16_KHR = 1000470000;
+inline constexpr VkFormat VK_FORMAT_A1R5G5B5_UNORM_PACK16 = 8;
+inline constexpr VkFormat VK_FORMAT_A2B10G10R10_UINT_PACK32 = 68;
+inline constexpr VkFormat VK_FORMAT_A2B10G10R10_UNORM_PACK32 = 64;
+inline constexpr VkFormat VK_FORMAT_A4B4G4R4_UNORM_PACK16 = 1000340001;
+inline constexpr VkFormat VK_FORMAT_B10G11R11_UFLOAT_PACK32 = 122;
+inline constexpr VkFormat VK_FORMAT_B5G6R5_UNORM_PACK16 = 5;
+inline constexpr VkFormat VK_FORMAT_BC1_RGBA_SRGB_BLOCK = 134;
+inline constexpr VkFormat VK_FORMAT_BC1_RGBA_UNORM_BLOCK = 133;
+inline constexpr VkFormat VK_FORMAT_BC2_SRGB_BLOCK = 136;
+inline constexpr VkFormat VK_FORMAT_BC2_UNORM_BLOCK = 135;
+inline constexpr VkFormat VK_FORMAT_BC3_SRGB_BLOCK = 138;
+inline constexpr VkFormat VK_FORMAT_BC3_UNORM_BLOCK = 137;
+inline constexpr VkFormat VK_FORMAT_BC4_SNORM_BLOCK = 140;
+inline constexpr VkFormat VK_FORMAT_BC4_UNORM_BLOCK = 139;
+inline constexpr VkFormat VK_FORMAT_BC5_SNORM_BLOCK = 142;
+inline constexpr VkFormat VK_FORMAT_BC5_UNORM_BLOCK = 141;
+inline constexpr VkFormat VK_FORMAT_D16_UNORM = 124;
+inline constexpr VkFormat VK_FORMAT_D32_SFLOAT = 126;
+inline constexpr VkFormat VK_FORMAT_D32_SFLOAT_S8_UINT = 130;
+inline constexpr VkFormat VK_FORMAT_R16G16B16A16_SFLOAT = 97;
+inline constexpr VkFormat VK_FORMAT_R16G16B16A16_SINT = 96;
+inline constexpr VkFormat VK_FORMAT_R16G16B16A16_SNORM = 92;
+inline constexpr VkFormat VK_FORMAT_R16G16B16A16_UINT = 95;
+inline constexpr VkFormat VK_FORMAT_R16G16B16A16_UNORM = 91;
+inline constexpr VkFormat VK_FORMAT_R16G16_SFLOAT = 83;
+inline constexpr VkFormat VK_FORMAT_R16G16_SINT = 82;
+inline constexpr VkFormat VK_FORMAT_R16G16_SNORM = 78;
+inline constexpr VkFormat VK_FORMAT_R16G16_UINT = 81;
+inline constexpr VkFormat VK_FORMAT_R16G16_UNORM = 77;
+inline constexpr VkFormat VK_FORMAT_R16_SFLOAT = 76;
+inline constexpr VkFormat VK_FORMAT_R16_SINT = 75;
+inline constexpr VkFormat VK_FORMAT_R16_SNORM = 71;
+inline constexpr VkFormat VK_FORMAT_R16_UINT = 74;
+inline constexpr VkFormat VK_FORMAT_R16_UNORM = 70;
+inline constexpr VkFormat VK_FORMAT_R32G32B32A32_SFLOAT = 109;
+inline constexpr VkFormat VK_FORMAT_R32G32B32A32_SINT = 108;
+inline constexpr VkFormat VK_FORMAT_R32G32B32A32_UINT = 107;
+inline constexpr VkFormat VK_FORMAT_R32G32_SFLOAT = 103;
+inline constexpr VkFormat VK_FORMAT_R32G32_SINT = 102;
+inline constexpr VkFormat VK_FORMAT_R32G32_UINT = 101;
+inline constexpr VkFormat VK_FORMAT_R32_SFLOAT = 100;
+inline constexpr VkFormat VK_FORMAT_R32_SINT = 99;
+inline constexpr VkFormat VK_FORMAT_R32_UINT = 98;
+inline constexpr VkFormat VK_FORMAT_R4G4B4A4_UNORM_PACK16 = 2;
+inline constexpr VkFormat VK_FORMAT_R4G4_UNORM_PACK8 = 1;
+inline constexpr VkFormat VK_FORMAT_R8G8B8A8_SINT = 42;
+inline constexpr VkFormat VK_FORMAT_R8G8B8A8_SNORM = 38;
+inline constexpr VkFormat VK_FORMAT_R8G8B8A8_SRGB = 43;
+inline constexpr VkFormat VK_FORMAT_R8G8B8A8_UINT = 41;
+inline constexpr VkFormat VK_FORMAT_R8G8B8A8_UNORM = 37;
+inline constexpr VkFormat VK_FORMAT_R8G8_SINT = 21;
+inline constexpr VkFormat VK_FORMAT_R8G8_SNORM = 17;
+inline constexpr VkFormat VK_FORMAT_R8G8_SRGB = 22;
+inline constexpr VkFormat VK_FORMAT_R8G8_UINT = 20;
+inline constexpr VkFormat VK_FORMAT_R8G8_UNORM = 16;
+inline constexpr VkFormat VK_FORMAT_R8_SINT = 14;
+inline constexpr VkFormat VK_FORMAT_R8_SNORM = 10;
+inline constexpr VkFormat VK_FORMAT_R8_SRGB = 15;
+inline constexpr VkFormat VK_FORMAT_R8_UINT = 13;
+inline constexpr VkFormat VK_FORMAT_R8_UNORM = 9;
+inline constexpr VkFormat VK_FORMAT_UNDEFINED = 0;
+using VkComponentSwizzle = uint32_t;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_A = 6;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_B = 5;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_G = 4;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_IDENTITY = 0;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_ONE = 2;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_R = 3;
+inline constexpr VkComponentSwizzle VK_COMPONENT_SWIZZLE_ZERO = 1;
+using VkImageAspectFlags = uint32_t;
+inline constexpr VkImageAspectFlags VK_IMAGE_ASPECT_COLOR_BIT = 1;
+inline constexpr VkImageAspectFlags VK_IMAGE_ASPECT_DEPTH_BIT = 2;
+inline constexpr VkImageAspectFlags VK_IMAGE_ASPECT_STENCIL_BIT = 4;
+struct VkComponentMapping { VkComponentSwizzle r, g, b, a; };
+} // namespace cafe::gpu

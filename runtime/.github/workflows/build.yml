@@ -1,0 +1,285 @@
+# Adapted from verqion PR #19; tests never require copyrighted game files.
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: Linux (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [clang, gcc]
+    steps:
+      - name: Install build dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed git cmake ninja clang gcc python
+          python-numpy python-pillow zstd zlib openssl vulkan-headers
+          vulkan-icd-loader sdl3 shaderc mingw-w64-gcc
+          libx11 libxext libxrandr libxcursor libxfixes libxi libxss libxtst
+          libxkbcommon wayland wayland-protocols libdecor libpulse pipewire
+          alsa-lib systemd-libs dbus mesa
+      - uses: actions/checkout@v6
+      # (--launcher: SDL's source too, built into the new launcher's release programs)
+      - run: python tools/setup_deps.py --launcher
+      - name: Configure Linux build
+        shell: bash
+        run: |
+          if [[ "${{ matrix.compiler }}" == clang ]]; then cc=clang; cxx=clang++; else cc=gcc; cxx=g++; fi
+          cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx"
+      - run: cmake --build build-linux --parallel 2
+      - run: ctest --test-dir build-linux --output-on-failure --timeout 180
+      - run: python launcher/windows/test_backend.py
+      - run: python launcher/windows/test_setup.py
+      - run: python launcher/windows/test_self_update.py
+      - run: python launcher/windows/test_query.py
+      - run: python launcher/windows/test_build_launcher.py
+      - run: python tools/test_release_notes.py
+      - name: Launcher with SDL built in (as its release programs)
+        shell: bash
+        run: |
+          if [[ "${{ matrix.compiler }}" == clang ]]; then cc=clang; cxx=clang++; else cc=gcc; cxx=g++; fi
+          cmake -S . -B build-launcher -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" \
+            -DTTT2_LAUNCHER_ONLY=ON -DTTT2_LAUNCHER_SDL=static
+          cmake --build build-launcher --parallel 2
+          ctest --test-dir build-launcher -L launcher --output-on-failure --timeout 180
+  launcher:
+    # The launcher's release programs as they are released: the AppImage with SDL built in and its
+    # checks, the Windows .exe cross-built with MinGW-w64 and tested under Wine (no display) as old launchers check it
+    # and as a player starts it.
+    name: Launcher release programs (AppImage, Windows .exe under Wine)
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build dependencies
+        # (openssl-3: the kit's OpenSSL, which the players' systems have; lld, squashfs-tools: make_appimage.sh;
+        # wine: the .exe's tests; librsvg: rsvg-convert draws the .exe's icon, without it the .exe has none, as
+        # 0.9.0's)
+        run: >-
+          pacman -Syu --noconfirm --needed git cmake ninja clang lld gcc python
+          python-numpy python-pillow zstd zlib openssl openssl-3 vulkan-headers
+          vulkan-icd-loader sdl3 shaderc mingw-w64-gcc squashfs-tools wine curl librsvg
+          libx11 libxext libxrandr libxcursor libxfixes libxi libxss libxtst
+          libxkbcommon wayland wayland-protocols libdecor libpulse pipewire
+          alsa-lib systemd-libs dbus mesa
+      - uses: actions/checkout@v6
+      - run: python tools/setup_deps.py --launcher
+      - name: AppImage of the new launcher
+        # (Git refuses a repository another user owns: the checkout's, here in a container run as root.)
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p build-release
+          launcher/appimage/make_appimage.sh build-release/Golden_Fist_Launcher-x86_64.AppImage build-appimage
+          launcher/appimage/release_checks.sh --launcher build-appimage/AppDir/usr/bin/ttt2-launcher
+          # What an old launcher asks the new AppImage before it switches to it (here without FUSE).
+          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \([0-9.]*\))$/\1/p' launcher/builder/CMakeLists.txt)
+          said=$(env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS APPIMAGE_EXTRACT_AND_RUN=1 \
+            build-release/Golden_Fist_Launcher-x86_64.AppImage --version)
+          test "$said" = "ttt2-launcher $version"
+      - name: Windows program of the new launcher (cross-built, SDL built in), its tests under Wine
+        shell: bash
+        env:
+          WINEDEBUG: -all
+          WINEDLLOVERRIDES: winemenubuilder.exe=d
+        run: |
+          # (Wine wants its prefix's parent to be this user's: the runner's temporary folder is another's here.)
+          mkdir -p "$RUNNER_TEMP/wine"
+          export WINEPREFIX="$RUNNER_TEMP/wine/prefix"
+          unset DISPLAY WAYLAND_DISPLAY
+          wineboot --init && wineserver -w
+          cmake -S . -B build-launcher-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw64.cmake -DTTT2_LAUNCHER_ONLY=ON -DTTT2_LAUNCHER_SDL=static
+          cmake --build build-launcher-windows --parallel 2
+          ctest --test-dir build-launcher-windows -L launcher --output-on-failure --timeout 900
+      - name: Windows release launcher, tested under Wine as old launchers check it and as a player starts it
+        shell: bash
+        env:
+          WINEDEBUG: -all
+          WINEDLLOVERRIDES: winemenubuilder.exe=d
+        run: |
+          export WINEPREFIX="$RUNNER_TEMP/wine/prefix"
+          unset DISPLAY WAYLAND_DISPLAY
+          python launcher/windows/make_launcher_exe.py build-release/Golden_Fist_Launcher-x86_64.exe
+          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \([0-9.]*\))$/\1/p' launcher/builder/CMakeLists.txt)
+          # (the program as built, without files: launcher/CMakeLists.txt's TTT2_LAUNCHER_RELEASE_TARGET)
+          program=$(ls build-launcher-windows/launcher/ttt2-launcher.exe)
+          cd launcher/windows && python test_launcher_exe.py "../../$program" "$version" \
+            ../../build-release/Golden_Fist_Launcher-x86_64.exe
+      - name: Linux launcher as a folder (tar.gz, for systems where AppImages don't start)
+        # (the AppImage's usr/ and the start script golden-fist-launcher, started as a player starts it before it
+        # is packed: its --version, and the kit and importer it finds)
+        shell: bash
+        run: launcher/appimage/make_tarball.sh build-appimage/AppDir build-release/Golden_Fist_Launcher-x86_64.tar.gz
+      - name: The release's three files, for testers and the release job
+        # (on every run, as a zip: unpacked by hand, the AppImage may lose its executable bit, so chmod +x it. A
+        # test build's .exe (a branch other than main) follows its branch: make_launcher_exe.py)
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            build-release/Golden_Fist_Launcher-x86_64.exe
+            build-release/Golden_Fist_Launcher-x86_64.AppImage
+            build-release/Golden_Fist_Launcher-x86_64.tar.gz
+          if-no-files-found: error
+  release:
+    # A push to main (or a run started by hand on main) with every job green makes the release's DRAFT, or brings
+    # it up to date: tag v<version> (TTT2_LAUNCHER_VERSION in launcher/builder/CMakeLists.txt), title "Golden Fist
+    # Launcher <version>", target this commit, notes = CHANGELOG.md's section of that version and
+    # .github/release/footer.md with the files' checksums (tools/release_notes.py), and the launcher job's three
+    # files, nothing else (old launchers take the first .exe or .AppImage they find). The tag is made when the
+    # draft is published, by hand; once v<version> is published, nothing is changed.
+    name: Draft release (main)
+    needs: [linux, launcher, windows]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release-files
+      - name: Draft release v<version> with the three files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FILES: ${{ runner.temp }}/release-files
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \([0-9.]*\))$/\1/p' launcher/builder/CMakeLists.txt)
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::no TTT2_LAUNCHER_VERSION in launcher/builder/CMakeLists.txt"; exit 1; }
+          tag=v$version
+          names=(Golden_Fist_Launcher-x86_64.exe Golden_Fist_Launcher-x86_64.AppImage Golden_Fist_Launcher-x86_64.tar.gz)
+          files=()
+          for name in "${names[@]}"; do
+            [ -s "$FILES/$name" ] || { echo "::error::the artifact release-files has no $name"; exit 1; }
+            files+=("$FILES/$name")
+          done
+          # The AppImage is this version (as an old launcher asks it; here on the runner's Ubuntu, without FUSE).
+          chmod +x "$FILES/Golden_Fist_Launcher-x86_64.AppImage"
+          said=$(cd "$RUNNER_TEMP" && env -u DISPLAY -u WAYLAND_DISPLAY APPIMAGE_EXTRACT_AND_RUN=1 \
+            "$FILES/Golden_Fist_Launcher-x86_64.AppImage" --version)
+          [ "$said" = "ttt2-launcher $version" ] || { echo "::error::the AppImage says \"$said\", not \"ttt2-launcher $version\""; exit 1; }
+
+          # The releases with that tag (drafts too: this token may see them), as "id draft" lines.
+          found=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            -q ".[] | select(.tag_name == \"$tag\") | \"\(.id) \(.draft)\"")
+          if grep -q ' false$' <<<"$found"; then
+            echo "::notice::$tag is published already: nothing to do"
+            exit 0
+          fi
+          drafts=$(grep -c ' true$' <<<"$found" || true)
+          if [ "$drafts" -gt 1 ]; then
+            echo "::error::$drafts draft releases have the tag $tag: delete all but one, then run this again"
+            exit 1
+          fi
+
+          notes=$RUNNER_TEMP/notes.md
+          python3 tools/release_notes.py "$version" "${files[@]}" > "$notes"
+          title="Golden Fist Launcher $version"
+          if [ "$drafts" -eq 0 ]; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$title" --notes-file "$notes" "${files[@]}"
+            id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+              -q ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
+            [[ $id =~ ^[0-9]+$ ]] || { echo "::error::the new draft $tag is not found once (ids: $id)"; exit 1; }
+            echo "::notice::made the draft release $tag ($title) for $GITHUB_SHA"
+          else
+            id=${found%% *}
+            jq -n --arg name "$title" --arg target "$GITHUB_SHA" --rawfile body "$notes" \
+              '{name: $name, target_commitish: $target, body: $body, draft: true}' > "$RUNNER_TEMP/edit.json"
+            gh api -X PATCH "repos/$GH_REPO/releases/$id" --input "$RUNNER_TEMP/edit.json" > /dev/null
+            gh release upload "$tag" "${files[@]}" --clobber
+            # Nothing but the three files (an old name's .exe or .AppImage would be taken by old launchers).
+            gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" -q '.[] | "\(.id) \(.name)"' |
+              while read -r asset name; do
+                case " ${names[*]} " in
+                  *" $name "*) ;;
+                  *) echo "deleting the draft's asset $name"; gh api -X DELETE "repos/$GH_REPO/releases/assets/$asset" < /dev/null ;;
+                esac
+              done
+            echo "::notice::updated the draft release $tag ($title) to $GITHUB_SHA"
+          fi
+
+          # GitHub's digest of each asset is the file's SHA-256 (the notes' table), and there are only those three.
+          want=$(for f in "${files[@]}"; do echo "$(basename "$f") sha256:$(sha256sum "$f" | cut -d ' ' -f 1)"; done | sort)
+          for _ in 1 2 3 4 5 6; do
+            assets=$(gh api "repos/$GH_REPO/releases/$id" -q '.assets[] | "\(.name) \(.digest)"' | sort)
+            [ "$assets" = "$want" ] && break
+            sleep 10 # (a digest may come a moment after its upload)
+          done
+          echo "$assets"
+          if [ "$assets" != "$want" ]; then
+            printf '::error::the draft'\''s assets are not the three files:\n%s\nexpected:\n%s\n' "$assets" "$want"
+            exit 1
+          fi
+  windows:
+    name: Windows portable tools and importer
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            git mingw-w64-clang-x86_64-toolchain
+            mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-python mingw-w64-clang-x86_64-python-numpy
+            mingw-w64-clang-x86_64-python-pillow
+      - run: python tools/setup_deps.py
+      # (The pinned downloads of tools/windows-bootstrap.lock.json, checked against their SHA-256 when used: SDL 3 and
+      # the bridge's compiler, about 200 MB, kept between runs.)
+      - uses: actions/cache@v6
+        with:
+          path: |
+            local/windows-downloads
+            third_party/windows/SDL3.zip
+          key: windows-downloads-${{ hashFiles('tools/windows-bootstrap.lock.json') }}
+      - name: The players' SDL 3 (the pinned mingw build Set Up Game uses, not msys2's)
+        # (The launcher's pictures are held to references drawn with that SDL 3; CMakeLists.txt takes it from
+        # third_party/windows as tools/setup_windows_runtime.ps1 puts it there.)
+        run: >-
+          python -c "import json, sys; from pathlib import Path; sys.path.insert(0, 'launcher/windows');
+          import setup_game; lock = json.loads(Path('tools/windows-bootstrap.lock.json').read_text());
+          native = Path('third_party/windows');
+          setup_game.unzip(setup_game.download(lock['sdl'], native / 'SDL3.zip'), native)"
+      - name: Configure native Windows tools without game files
+        run: cmake -S . -B build-windows-ci -G Ninja -DTTT2_TOOLS_ONLY=ON -DTTT2_WINDOWS_RUNTIME=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - run: cmake --build build-windows-ci --parallel 2
+      - run: ctest --test-dir build-windows-ci --output-on-failure --timeout 120
+      - run: python tools/test_character_importer.py
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Source ZIP's first start builds the new launcher, which starts (smoke test)
+        # (main.py without --worker: build_launcher.py gets the pinned compiler, CMake, Ninja and SDL 3 as a
+        # player's PC does, builds the launcher, runs it with --ui-smoke-test and waits; its own build folder, so
+        # that its tools are the pinned ones, not this job's)
+        shell: pwsh
+        run: |
+          python launcher/windows/main.py --build-dir build-windows-bridge `
+            --config "$env:RUNNER_TEMP/ttt2-launcher-test.json" `
+            --ui-smoke-test "$env:RUNNER_TEMP/ttt2-launcher-ui.json"
+          if ($LASTEXITCODE -ne 0) { Get-Content local/launcher-build.log -Tail 40; exit 1 }
+          $said = Get-Content "$env:RUNNER_TEMP/ttt2-launcher-ui.json" -Raw | ConvertFrom-Json
+          # (the launcher's answer: its first frame was drawn with this PC's display)
+          if ($said.program -ne 'ttt2-launcher' -or -not $said.frame) { $said; exit 1 }
+      - name: Source ZIP first-run runtime check
+        shell: cmd
+        run: |
+          call "Start Golden Fist Launcher.cmd" --check || exit /b 1
+          call "Start Ultimate Launcher.cmd" --check

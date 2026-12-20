@@ -1,0 +1,24 @@
+# Build outputs and caches
+build/
+build-ipad/
+build-ios/
+build-mac/
+device-deps/
+generated/
+*.app/
+*.dSYM/
+*.ipa
+*.xip
+*.profdata
+*.log
+.DS_Store
+
+# Never commit copyrighted game files, dumps, keys, or saves
+*.wua
+*.wud
+*.wux
+*.rpx
+*.key
+keys.txt
+game_wiiu/
+Saves/

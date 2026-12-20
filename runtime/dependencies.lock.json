@@ -1,0 +1,10 @@
+{
+  "ZArchive": {
+    "url": "https://github.com/Exzap/ZArchive.git",
+    "revision": "965b66c8d67b6b7e30fd63b3b75aa91a99ff303b"
+  },
+  "addrlib": {
+    "url": "https://github.com/decaf-emu/addrlib.git",
+    "revision": "194162c47469ce620dd2470eb767ff5e42f5954a"
+  }
+}
