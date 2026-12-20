@@ -322,10 +322,15 @@ UIView *option(NSString *title,NSString *sub,UIView *accessory,BOOL compact) {
     return line;
 }
 UIView *group(NSString *title,NSString *symbol,NSArray<UIView *> *rows) {
-    UIImageView *icon=[[UIImageView alloc] initWithImage:NFSSymbol(symbol,14)]; icon.tintColor=NFSCyan();
+    UIImageView *icon=[[UIImageView alloc] initWithImage:NFSSymbol(symbol,14)];
+    icon.tintColor=NFSCyan();
+    icon.contentMode=UIViewContentModeScaleAspectFit;
+    [icon.widthAnchor constraintEqualToConstant:18].active=YES;
+    [icon.heightAnchor constraintEqualToConstant:18].active=YES;
+    [icon setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     UILabel *caption=NFSLine(title,12,YES); caption.textColor=NFSCyan();
     caption.font=[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightBold];
-    UIStackView *list=NFSStack(@[NFSStack(@[icon,caption],9,YES)],0,NO);
+    UIStackView *list=NFSStack(@[NFSStack(@[icon,caption],8,YES)],0,NO);
     [list setCustomSpacing:6 afterView:list.arrangedSubviews.firstObject];
     for (UIView *row in rows) {
         if (row!=rows.firstObject) {
