@@ -90,62 +90,54 @@ UIImageView *glyph(NSString *symbol,CGFloat size) {
 UIButton *tool(NSString *text,NSString *icon,void (^action)(void)) {
     UIButton *b=NFSButton(text,action);
     UIButtonConfiguration *c=b.configuration;
-    c.image=NFSSymbol(icon,16);
+    c.image=NFSSymbol(icon,15);
     c.imagePlacement=NSDirectionalRectEdgeTop;
+    c.imagePadding=5;
     c.attributedTitle=[[NSAttributedString alloc] initWithString:text attributes:@{
-        NSFontAttributeName:[UIFont systemFontOfSize:12 weight:UIFontWeightMedium]}];
-    c.contentInsets=NSDirectionalEdgeInsetsMake(8,2,8,2);
+        NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold]}];
+    c.contentInsets=NSDirectionalEdgeInsetsMake(8,4,8,4);
     c.baseForegroundColor=UIColor.whiteColor; b.configuration=c;
-    [b.heightAnchor constraintEqualToConstant:60].active=YES;
+    [b.heightAnchor constraintEqualToConstant:58].active=YES;
     return b;
+}
+UIView *chip(NSString *text) {
+    UILabel *l=NFSLine(text,11,YES);
+    l.textColor=[UIColor colorWithWhite:.92 alpha:1];
+    l.textAlignment=NSTextAlignmentCenter;
+    l.font=[UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightBold];
+    UIView *v=[UIView new];
+    v.backgroundColor=[UIColor colorWithWhite:1 alpha:.07];
+    v.layer.cornerRadius=8;
+    v.layer.borderWidth=1/UIScreen.mainScreen.scale;
+    v.layer.borderColor=[UIColor colorWithWhite:1 alpha:.14].CGColor;
+    NFSPin(l,v,5);
+    [v.heightAnchor constraintEqualToConstant:24].active=YES;
+    return v;
 }
 }
 
-// Original side profile and speed lines. Draw only on a size change.
-@interface NFSSilhouette : UIView
+// Criterion-style diagonal crimson/white speed-slash accent bar (never distorts).
+@interface NFSRacingStripe : UIView
 @end
-@implementation NFSSilhouette
+@implementation NFSRacingStripe
 - (void)drawRect:(CGRect)rect {
     CGContextRef c=UIGraphicsGetCurrentContext();
-    CGFloat k=MIN(self.bounds.size.width/340.,self.bounds.size.height/108.);
-    CGContextTranslateCTM(c,(self.bounds.size.width-340*k)/2,(self.bounds.size.height-108*k)/2);
-    CGContextScaleCTM(c,k,k);
-    CGContextSetLineCap(c,kCGLineCapRound);
-    for (int i=0;i<18;++i) {
-        CGContextSetStrokeColorWithColor(c,[NFSCyan() colorWithAlphaComponent:i%4==1?.16:.054].CGColor);
-        CGContextSetLineWidth(c,i%4==0?3:.8);
-        CGContextMoveToPoint(c,5+i*18,96); CGContextAddLineToPoint(c,58+i*18,6);
-        CGContextStrokePath(c);
-    }
-    for (int i=0;i<5;++i) {
-        CGContextSetStrokeColorWithColor(c,[(i==1?amber():NFSCyan()) colorWithAlphaComponent:.68-i*.09].CGColor);
-        CGContextSetLineWidth(c,i==1?2:1);
-        CGContextMoveToPoint(c,5+i*6,50+i*7); CGContextAddLineToPoint(c,82+i*9,46+i*7); CGContextStrokePath(c);
-    }
-    UIBezierPath *body=[UIBezierPath bezierPath];
-    [body moveToPoint:CGPointMake(38,49)];
-    [body addLineToPoint:CGPointMake(85,42)];
-    [body addCurveToPoint:CGPointMake(226,39) controlPoint1:CGPointMake(142,-1) controlPoint2:CGPointMake(174,11)];
-    [body addCurveToPoint:CGPointMake(319,61) controlPoint1:CGPointMake(268,43) controlPoint2:CGPointMake(308,49)];
-    [body addLineToPoint:CGPointMake(325,78)]; [body addLineToPoint:CGPointMake(58,80)];
-    [body addLineToPoint:CGPointMake(42,69)]; [body closePath];
-    [[UIColor colorWithRed:.04 green:.11 blue:.16 alpha:1] setFill]; [body fill];
-    [NFSCyan() setStroke]; body.lineWidth=1.8; [body stroke];
-    CGContextSetStrokeColorWithColor(c,[UIColor colorWithWhite:1 alpha:.75].CGColor);
-    CGContextSetLineWidth(c,1.4);
-    CGContextMoveToPoint(c,75,51); CGContextAddLineToPoint(c,230,40);
-    CGContextMoveToPoint(c,151,20); CGContextAddLineToPoint(c,134,46);
-    CGContextMoveToPoint(c,120,73); CGContextAddLineToPoint(c,218,63);
-    CGContextAddLineToPoint(c,248,50); CGContextMoveToPoint(c,284,56);
-    CGContextAddLineToPoint(c,297,62); CGContextAddLineToPoint(c,317,62); CGContextStrokePath(c);
-    [amber() setFill]; UIRectFill(CGRectMake(40,53,22,4));
-    for (int wheel : {89,262}) {
-        for (int radius : {22,16,7}) {
-            UIBezierPath *rim=[UIBezierPath bezierPathWithOvalInRect:CGRectMake(wheel-radius,77-radius,2*radius,2*radius)];
-            [[UIColor colorWithRed:.035 green:.06 blue:.085 alpha:1] setFill]; [rim fill];
-            [[NFSCyan() colorWithAlphaComponent:radius==16?.85:.38] setStroke]; rim.lineWidth=2; [rim stroke];
-        }
-    }
+    CGFloat w=self.bounds.size.width, h=self.bounds.size.height;
+    CGFloat slant=h*1.35;
+    auto slash=[&](CGFloat x0,CGFloat width,UIColor *color) {
+        UIBezierPath *p=[UIBezierPath bezierPath];
+        [p moveToPoint:CGPointMake(x0+slant,0)];
+        [p addLineToPoint:CGPointMake(x0+slant+width,0)];
+        [p addLineToPoint:CGPointMake(x0+width,h)];
+        [p addLineToPoint:CGPointMake(x0,h)];
+        [p closePath];
+        [color setFill]; [p fill];
+    };
+    [[UIColor colorWithWhite:1 alpha:.08] setFill];
+    CGContextFillRect(c,CGRectMake(0,h-1,w,1));
+    slash(0,w*.48,NFSCyan());
+    slash(w*.48+6,22,UIColor.whiteColor);
+    slash(w*.48+34,10,[UIColor colorWithWhite:1 alpha:.45]);
 }
 @end
 @interface NFSLaunchSurface : UIView
@@ -266,8 +258,8 @@ UIButton *tool(NSString *text,NSString *icon,void (^action)(void)) {
     GCController *pad=nil;
     for (GCController *p in GCController.controllers)
         if (p.extendedGamepad || p.microGamepad) { pad=p; break; }
-    controller.text=pad?(pad.vendorName ?: @"Controller connected"):@"Touch controls";
-    controller.textColor=pad?mint():NFSMuted();
+    controller.text=pad?(pad.vendorName ?: @"Controller connected"):@"Touch / Gyro (Controller recommended)";
+    controller.textColor=pad?mint():amber();
 }
 - (void)dealloc {
     if (connectObserver) [NSNotificationCenter.defaultCenter removeObserver:connectObserver];
@@ -297,30 +289,43 @@ UIButton *tool(NSString *text,NSString *icon,void (^action)(void)) {
     self.overrideUserInterfaceStyle=UIUserInterfaceStyleDark;
     self.view.tintColor=NFSCyan();
     CAGradientLayer *back=(CAGradientLayer *)self.view.layer;
-    back.colors=@[(id)[UIColor colorWithRed:.038 green:.14 blue:.19 alpha:1].CGColor,
-                  (id)[UIColor colorWithRed:.022 green:.04 blue:.069 alpha:1].CGColor,
-                  (id)[UIColor colorWithRed:.046 green:.073 blue:.108 alpha:1].CGColor];
-    back.startPoint=CGPointMake(.03,0); back.endPoint=CGPointMake(.94,.92);
+    back.colors=@[(id)[UIColor colorWithRed:.11 green:.045 blue:.055 alpha:1].CGColor,
+                  (id)[UIColor colorWithRed:.045 green:.048 blue:.060 alpha:1].CGColor,
+                  (id)[UIColor colorWithRed:.065 green:.070 blue:.085 alpha:1].CGColor];
+    back.startPoint=CGPointMake(0,0); back.endPoint=CGPointMake(.85,1);
     __weak NFSLauncher *weak=self;
     void (^cancel)(NSString *)=^(NSString *){ [weak cancelLaunch]; };
 
-    UILabel *title=NFSLine(@"MOST WANTED U",40,YES);
-    UIFont *heavy=[UIFont systemFontOfSize:40 weight:UIFontWeightBlack];
-    title.font=[UIFont fontWithDescriptor:[heavy.fontDescriptor fontDescriptorWithMatrix:CGAffineTransformMake(1,0,.16,1,0,0)] size:40];
-    title.minimumScaleFactor=.63;
-    UILabel *subtitle=NFSLine(@"iPadOS Metal   •   Native 60",13,YES);
-    subtitle.textColor=NFSCyan();
-    subtitle.font=[UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
-    NFSSilhouette *art=[NFSSilhouette new]; art.opaque=NO;
-    art.backgroundColor=UIColor.clearColor; art.contentMode=UIViewContentModeRedraw;
-    [art.heightAnchor constraintEqualToAnchor:art.widthAnchor multiplier:.31].active=YES;
+    UILabel *eyebrow=NFSLine(@"CONSOLE / PC OPEN-WORLD PORT",11,YES);
+    eyebrow.textColor=NFSCyan();
+    eyebrow.font=[UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightBold];
 #if NFS_IOS_SHELL
-    UILabel *detail=NFSLine(@"CONTROLS LAB   /   NO GAMEPLAY",12,YES);
-#else
-    UILabel *detail=NFSLine(@"FAIRHAVEN   /   SINGLE PLAYER",12,YES);
+    eyebrow.text=@"CONTROLS LAB   •   NO GAMEPLAY";
 #endif
-    detail.textColor=NFSMuted();
-    UIStackView *identity=NFSStack(@[detail,title,subtitle,art],6,NO);
+    UIFont *brandBase=[UIFont systemFontOfSize:16 weight:UIFontWeightHeavy];
+    UILabel *brand=NFSLine(@"NEED FOR SPEED™",16,YES);
+    brand.font=[UIFont fontWithDescriptor:[brandBase.fontDescriptor fontDescriptorWithMatrix:CGAffineTransformMake(1,0,.18,1,0,0)] size:16];
+    brand.textColor=[UIColor colorWithWhite:.86 alpha:1];
+
+    UILabel *title=NFSLine(@"MOST WANTED",38,YES);
+    UIFont *heavy=[UIFont systemFontOfSize:38 weight:UIFontWeightBlack];
+    title.font=[UIFont fontWithDescriptor:[heavy.fontDescriptor fontDescriptorWithMatrix:CGAffineTransformMake(1,0,.18,1,0,0)] size:38];
+    title.minimumScaleFactor=.72;
+
+    NFSRacingStripe *stripe=[NFSRacingStripe new];
+    stripe.opaque=NO; stripe.backgroundColor=UIColor.clearColor; stripe.contentMode=UIViewContentModeRedraw;
+    [stripe.heightAnchor constraintEqualToConstant:6].active=YES;
+
+    UILabel *edition=NFSText(@"Full 2012 Fairhaven open-world game (Wii U recomp) — not the mobile App Store version.",13,NO);
+    edition.textColor=NFSMuted();
+
+    UIStackView *badges=NFSStack(@[chip(@"METAL"),chip(@"FRAME GEN 60"),chip(@"GAME MODE")],8,YES);
+    badges.distribution=UIStackViewDistributionFillEqually;
+
+    UIStackView *identity=NFSStack(@[eyebrow,brand,title,stripe,edition,badges],8,NO);
+    [identity setCustomSpacing:2 afterView:brand];
+    [identity setCustomSpacing:10 afterView:stripe];
+    [identity setCustomSpacing:10 afterView:edition];
 
     verification=NFSLine(@"",11,YES);
     verification.textAlignment=NSTextAlignmentCenter;
@@ -361,18 +366,21 @@ UIButton *tool(NSString *text,NSString *icon,void (^action)(void)) {
 
     NFSLaunchSurface *playSurface=[NFSLaunchSurface new];
     CAGradientLayer *gradient=(CAGradientLayer *)playSurface.layer;
-    gradient.colors=@[(id)NFSCyan().CGColor,(id)[UIColor colorWithRed:.16 green:.75 blue:.97 alpha:1].CGColor];
+    gradient.colors=@[(id)[UIColor colorWithRed:.93 green:.14 blue:.21 alpha:1].CGColor,
+                      (id)[UIColor colorWithRed:.72 green:.07 blue:.13 alpha:1].CGColor];
     gradient.startPoint=CGPointMake(0,.5); gradient.endPoint=CGPointMake(1,.5);
-    gradient.cornerRadius=16; gradient.shadowColor=NFSCyan().CGColor;
-    gradient.shadowOpacity=.18; gradient.shadowRadius=13; gradient.shadowOffset=CGSizeMake(0,5);
+    gradient.cornerRadius=14; gradient.shadowColor=NFSCyan().CGColor;
+    gradient.shadowOpacity=.32; gradient.shadowRadius=14; gradient.shadowOffset=CGSizeMake(0,6);
     UIButtonConfiguration *play=[UIButtonConfiguration plainButtonConfiguration];
-    play.image=NFSSymbol(@"play.fill",19); play.imagePadding=10;
-    play.baseForegroundColor=[UIColor colorWithRed:.01 green:.07 blue:.11 alpha:1];
+    play.image=NFSSymbol(@"play.fill",18); play.imagePadding=10;
+    play.baseForegroundColor=UIColor.whiteColor;
+    UIFont *playBase=[UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
+    UIFont *playFont=[UIFont fontWithDescriptor:[playBase.fontDescriptor fontDescriptorWithMatrix:CGAffineTransformMake(1,0,.14,1,0,0)] size:22];
     play.attributedTitle=[[NSAttributedString alloc] initWithString:@"PLAY" attributes:@{
-        NSFontAttributeName:[UIFont systemFontOfSize:23 weight:UIFontWeightBlack],NSKernAttributeName:@2}];
+        NSFontAttributeName:playFont,NSKernAttributeName:@2.2}];
     playButton=[UIButton buttonWithConfiguration:play primaryAction:[UIAction actionWithHandler:^(UIAction *){ [weak launch]; }]];
     NFSPin(playButton,playSurface,0);
-    [playSurface.heightAnchor constraintEqualToConstant:66].active=YES;
+    [playSurface.heightAnchor constraintEqualToConstant:58].active=YES;
     selectButton=NFSButton(@"Select .wua",^{ [weak pick]; });
     UIButtonConfiguration *select=selectButton.configuration;
     select.image=NFSSymbol(@"folder",16);
@@ -403,12 +411,12 @@ UIButton *tool(NSString *text,NSString *icon,void (^action)(void)) {
     [self.view addSubview:left]; [self.view addSubview:right];
     UILayoutGuide *g=self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [left.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:32],
-        [left.topAnchor constraintEqualToAnchor:g.topAnchor constant:30],
+        [left.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:28],
+        [left.topAnchor constraintEqualToAnchor:g.topAnchor constant:24],
         [left.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-18],
-        [left.widthAnchor constraintEqualToAnchor:g.widthAnchor multiplier:.37 constant:-34],
-        [right.leadingAnchor constraintEqualToAnchor:left.trailingAnchor constant:32],
-        [right.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-32],
+        [left.widthAnchor constraintEqualToAnchor:g.widthAnchor multiplier:.40 constant:-36],
+        [right.leadingAnchor constraintEqualToAnchor:left.trailingAnchor constant:28],
+        [right.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-28],
         [right.topAnchor constraintEqualToAnchor:left.topAnchor],
         [right.bottomAnchor constraintEqualToAnchor:left.bottomAnchor]]];
     if (automatic) { seconds=4; [self countDown]; }

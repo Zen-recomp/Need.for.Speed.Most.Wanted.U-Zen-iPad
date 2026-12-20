@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
 </p>
 
-**Need.for.Speed.Most.Wanted.U-Zen-iPad** brings *Need for Speed: Most Wanted U* (2012, Wii U) natively to **iPadOS** via ahead-of-time static recompilation to ARM64 — **no emulator, no JIT, no jailbreak, and no paid Apple Developer account required**. It runs on a native **Metal** renderer with **Apple Game Mode**, **async shader compilation**, and **Apple MetalFX Frame Interpolation**, holding a **stable 59–60 fps** on an M1 iPad.
+**Need.for.Speed.Most.Wanted.U-Zen-iPad** brings the **full 2012 console/PC open-world *Need for Speed: Most Wanted*** (Fairhaven free-roam, Wii U edition — **not** the stripped-down mobile version that was on the iOS App Store) natively to **iPadOS** via ahead-of-time static recompilation to ARM64 — **no emulator, no JIT, no jailbreak, and no paid Apple Developer account required**. It runs on a native **Metal** renderer with **Apple Game Mode**, **async shader compilation**, and **Apple MetalFX Frame Interpolation**, holding a **stable 59–60 fps** on an M1 iPad.
 
 > [!IMPORTANT]
 > **This repository contains no copyrighted game files, code, assets, or pre-built `.ipa` binaries.** You build the `.ipa` locally on your own Mac from your own legally obtained copy of *Need for Speed: Most Wanted U* (2012, Wii U), then sideload it onto your iPad. Built `.ipa` files and generated code must never be redistributed.

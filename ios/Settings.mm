@@ -172,8 +172,8 @@ UILabel *NFSText(NSString *text,CGFloat size,BOOL bold) {
     l.font=[UIFont systemFontOfSize:size weight:bold?UIFontWeightBold:UIFontWeightRegular];
     return l;
 }
-UIColor *NFSCyan() { return [UIColor colorWithRed:.29 green:.91 blue:.98 alpha:1]; }
-UIColor *NFSMuted() { return [UIColor colorWithRed:.64 green:.72 blue:.79 alpha:1]; }
+UIColor *NFSCyan() { return [UIColor colorWithRed:.90 green:.13 blue:.20 alpha:1]; }
+UIColor *NFSMuted() { return [UIColor colorWithRed:.66 green:.69 blue:.74 alpha:1]; }
 UIImage *NFSSymbol(NSString *name,CGFloat size) {
     UIImageSymbolConfiguration *style=[UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightSemibold];
     return [UIImage systemImageNamed:name withConfiguration:style] ?: [UIImage systemImageNamed:@"circle" withConfiguration:style];
@@ -195,11 +195,11 @@ UIStackView *NFSStack(NSArray<UIView *> *views,CGFloat spacing,BOOL horizontal) 
     return v;
 }
 void NFSCard(UIView *v) {
-    v.backgroundColor=[UIColor colorWithRed:.075 green:.112 blue:.155 alpha:.92];
+    v.backgroundColor=[UIColor colorWithRed:.09 green:.098 blue:.118 alpha:.94];
     v.layer.cornerRadius=16;
     v.layer.cornerCurve=kCACornerCurveContinuous;
     v.layer.borderWidth=1/UIScreen.mainScreen.scale;
-    v.layer.borderColor=[UIColor colorWithWhite:1 alpha:.17].CGColor;
+    v.layer.borderColor=[UIColor colorWithWhite:1 alpha:.12].CGColor;
 }
 void NFSPin(UIView *child,UIView *parent,CGFloat inset) {
     child.translatesAutoresizingMaskIntoConstraints=NO;
@@ -228,17 +228,17 @@ UIScrollView *NFSScroll(UIView *content) {
 UIButton *NFSButton(NSString *title,void (^action)(void)) {
     UIButtonConfiguration *c=[UIButtonConfiguration plainButtonConfiguration];
     c.title=title; c.imagePadding=7;
-    c.baseForegroundColor=NFSCyan();
-    c.contentInsets=NSDirectionalEdgeInsetsMake(6,8,6,8);
-    c.background.backgroundColor=[NFSCyan() colorWithAlphaComponent:.085];
+    c.baseForegroundColor=UIColor.whiteColor;
+    c.contentInsets=NSDirectionalEdgeInsetsMake(8,12,8,12);
+    c.background.backgroundColor=[UIColor colorWithWhite:1 alpha:.07];
     c.background.strokeWidth=1/UIScreen.mainScreen.scale;
-    c.background.strokeColor=[NFSCyan() colorWithAlphaComponent:.26];
+    c.background.strokeColor=[UIColor colorWithWhite:1 alpha:.16];
     c.cornerStyle=UIButtonConfigurationCornerStyleFixed;
     c.background.cornerRadius=12;
     UIButton *b=[UIButton buttonWithConfiguration:c primaryAction:[UIAction actionWithHandler:^(UIAction *){ action(); }]];
     b.titleLabel.numberOfLines=1;
     b.titleLabel.adjustsFontSizeToFitWidth=YES;
-    b.titleLabel.minimumScaleFactor=.8;
+    b.titleLabel.minimumScaleFactor=.82;
     NSLayoutConstraint *height=[b.heightAnchor constraintGreaterThanOrEqualToConstant:44];
     height.priority=999; height.active=YES;
     return b;
@@ -246,11 +246,11 @@ UIButton *NFSButton(NSString *title,void (^action)(void)) {
 UISegmentedControl *NFSSegments(NSArray<NSString *> *titles,NSInteger index) {
     UISegmentedControl *s=[[UISegmentedControl alloc] initWithItems:titles];
     s.selectedSegmentIndex=index;
-    s.backgroundColor=[UIColor colorWithRed:.013 green:.034 blue:.056 alpha:.9];
+    s.backgroundColor=[UIColor colorWithRed:.045 green:.05 blue:.065 alpha:.95];
     s.selectedSegmentTintColor=NFSCyan();
     UIFont *font=[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     [s setTitleTextAttributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:NFSMuted()} forState:UIControlStateNormal];
-    [s setTitleTextAttributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:UIColor.blackColor} forState:UIControlStateSelected];
+    [s setTitleTextAttributes:@{NSFontAttributeName:font,NSForegroundColorAttributeName:UIColor.whiteColor} forState:UIControlStateSelected];
     [s.heightAnchor constraintEqualToConstant:40].active=YES;
     return s;
 }
@@ -354,7 +354,7 @@ UIView *NFSOptions(NFSPage page, Change changed) {
             [control.widthAnchor constraintEqualToConstant:controlWidth].active=YES;
         } else {
             UISwitch *s=[UISwitch new];
-            s.on=NFSValue(key)!=0; s.onTintColor=[UIColor colorWithRed:.02 green:.66 blue:.75 alpha:1];
+            s.on=NFSValue(key)!=0; s.onTintColor=NFSCyan();
             s.thumbTintColor=UIColor.whiteColor;
             control=s;
         }

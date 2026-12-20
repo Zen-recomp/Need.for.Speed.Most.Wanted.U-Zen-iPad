@@ -152,7 +152,7 @@ for k, v in [
     ('$(EXECUTABLE_NAME)', 'ttt2'),
     ('$(PRODUCT_NAME)', 'ttt2'),
     ('$(PRODUCT_BUNDLE_IDENTIFIER)', bid),
-    ('$(NFS_DISPLAY_NAME)', 'Most Wanted U'),
+    ('$(NFS_DISPLAY_NAME)', 'Need for Speed™ Most Wanted'),
 ]:
     txt = txt.replace(k, v)
 assert '$(' not in txt, "Unexpanded placeholder in Info.plist"
@@ -160,6 +160,16 @@ with open(dst, 'w', encoding='utf-8') as f:
     f.write(txt)
 PY
 printf 'APPL????' > "$app/PkgInfo"
+
+if [[ -n "${NFS_APP_ICON:-}" && -f "${NFS_APP_ICON}" ]]; then
+    icon_tmp="$(mktemp -d "$work/icon.XXXXXXXX")"
+    sips -s format png "$NFS_APP_ICON" --out "$icon_tmp/raw.png" >/dev/null
+    sips -z 120 120 "$icon_tmp/raw.png" --out "$app/AppIcon60x60@2x.png" >/dev/null
+    sips -z 180 180 "$icon_tmp/raw.png" --out "$app/AppIcon60x60@3x.png" >/dev/null
+    sips -z 152 152 "$icon_tmp/raw.png" --out "$app/AppIcon76x76@2x~ipad.png" >/dev/null
+    sips -z 167 167 "$icon_tmp/raw.png" --out "$app/AppIcon83.5x83.5@2x~ipad.png" >/dev/null
+    rm -rf "$icon_tmp"
+fi
 
 plutil -lint "$app/Info.plist"
 lipo -info "$app/ttt2"
