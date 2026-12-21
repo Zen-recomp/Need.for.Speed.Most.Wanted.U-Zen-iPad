@@ -28,6 +28,8 @@
 > [!TIP]
 > **Controller Recommended (Beta v1):** This port **works really well with physical controllers** (Xbox, PlayStation DualSense / DualShock 4, and MFi controllers with full analog triggers & sticks — the touch HUD hides automatically when a controller connects).
 > **On-screen touch & gyro controls are currently experimental** and actively being refined.
+>
+> **Update (Dec 21, 2026):** touch & gyro controls got a round of improvements: a smoother default tilt curve, a new floating joystick and a control height option. Every layout is different, so please **customize the controls to suit you**: in-game tap **`⚙` → Customize HUD** to move, resize and fade any button, and tweak steering style, tilt curve, sensitivity and control height under **`⚙` → Controls**.
 
 Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://github.com/Zen-recomp/Need.for.Speed.Most.Wanted.U-Zen)**.
 
