@@ -18,6 +18,9 @@
   <img src="https://img.shields.io/badge/platform-iPadOS%2017%2B%20(M--series)-black?logo=apple" alt="iPadOS M-series">
   <img src="https://img.shields.io/badge/renderer-Metal%20%2B%20MetalFX-blue" alt="Metal + MetalFX">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
+  <a href="https://buymeacoffee.com/zenrecomp">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee">
+  </a>
 </p>
 
 **Need.for.Speed.Most.Wanted.U-Zen-iPad** brings the **full 2012 console/PC open-world *Need for Speed: Most Wanted*** (Fairhaven free-roam, Wii U edition — **not** the stripped-down mobile version that was on the iOS App Store) natively to **iPadOS** via ahead-of-time static recompilation to ARM64 — **no emulator, no JIT, no jailbreak, and no paid Apple Developer account required**. It runs on a native **Metal** renderer with **Apple Game Mode**, **async shader compilation**, and **Apple MetalFX Frame Interpolation**, holding a **stable 59–60 fps** on an **iPad Pro 11-inch (M1)**.
