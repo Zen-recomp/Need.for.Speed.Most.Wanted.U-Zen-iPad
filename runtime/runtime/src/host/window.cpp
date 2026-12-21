@@ -11,6 +11,7 @@ namespace cafe::host {
 namespace {
 std::atomic<void*> nativeLayer{};
 std::atomic<uint64_t> nativeExtent{};
+std::atomic<float> nativeHz{60.0f};
 }
 void ios_resize(uint32_t w, uint32_t h) {
     if (w && h) nativeExtent.store((uint64_t(w) << 32) | h);
@@ -35,8 +36,9 @@ void drawable_size(uint32_t& w, uint32_t& h) {
     h = uint32_t(size);
 }
 void display_size(uint32_t& w, uint32_t& h) { drawable_size(w,h); }
-float display_refresh_rate() { return 60.0f; }
-float window_refresh_rate() { return 60.0f; }
+void ios_set_refresh_rate(float hz) { nativeHz.store(hz > 0 ? hz : 60.0f, std::memory_order_relaxed); }
+float display_refresh_rate() { return nativeHz.load(std::memory_order_relaxed); }
+float window_refresh_rate() { return display_refresh_rate(); }
 Controller active_controller() { return Controller::kOther; }
 void note_picture(const touch::Rect&, int32_t, int32_t) {}
 } // namespace cafe::host

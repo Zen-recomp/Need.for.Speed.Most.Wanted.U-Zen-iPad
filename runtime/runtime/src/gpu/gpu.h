@@ -96,6 +96,10 @@ void forget_timer_vsyncs();
 // The host's blanks stop (presentation no longer follows the display): the
 // timer stands in from its next period.
 void host_vsync_stopped();
+#if NFS_IOS
+void set_ios_thermal_level(int level);
+int ios_thermal_level();
+#endif
 void set_swap_interval(uint32_t interval);
 uint32_t swap_interval();
 

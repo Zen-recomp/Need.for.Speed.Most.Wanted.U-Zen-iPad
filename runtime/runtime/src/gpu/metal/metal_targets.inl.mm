@@ -69,7 +69,13 @@
             const uint64_t wb_bytes = uint64_t{pitch} * height * f.bytes;
             const bool want_wb = !depth && !up && wb_bytes <= kWriteBackBytes && same(f.swizzle.r) && same(f.swizzle.g) &&
                                  same(f.swizzle.b) && same(f.swizzle.a) && std::getenv("NFS_METAL_NO_WRITE_BACK") == nullptr;
-            if (bt_cp_opt_ && want_wb) {
+            // Keep small GPU->CPU write-backs (HDR auto-exposure luminance readback) enabled under
+            // NFS_BT_CP_OPT=1; suppressing them causes blown-out white exposure in Fairhaven.
+            static const bool suppress_wb = [] {
+                const char* v = std::getenv("NFS_BT_NO_WRITE_BACK");
+                return v != nullptr && v[0] == '1';
+            }();
+            if (bt_cp_opt_ && suppress_wb && want_wb) {
                 t->write_back = false;
                 ++bt_wb_suppressed_;
             } else {
@@ -337,17 +343,29 @@
         }
         return 0;
     }
+    bool gpu1080_hold_refl_frame(const Target* t) const {
+        const unsigned group = gpu1080_refl_target(t);
+        if (!group) return false;
+#if NFS_IOS
+        // Combining odd-frame skips with modulo 3 would only refresh every
+        // sixth frame. Keep planar road reflections on their own cadence.
+        if (group <= 2 && cube_interval_ == 3 && (n60_present_ || interp_requested_))
+            return cube_hold_frame();
+#endif
+        return (frame_number_ & 1) != 0;
+    }
     bool gpu1080_skip_refl_target(const Target* t) const {
-        if (!gpu1080_refl_target(t)) return false;
-        return (frame_number_ & 1) != 0 && t->ever_drawn && t->written > t->overwritten && !t->pending_clear;
+        return gpu1080_hold_refl_frame(t) && t->ever_drawn && t->written > t->overwritten && !t->pending_clear;
     }
     bool gpu1080_skip_refl_copy(const Target* to) const {
-        if (!gpu1080_refl_target(to)) return false;
-        return (frame_number_ & 1) != 0 && frame_number_ > 2 && to->written > to->overwritten && !to->pending_clear;
+        return gpu1080_hold_refl_frame(to) && frame_number_ > 2 && to->written > to->overwritten && !to->pending_clear;
     }
     unsigned gpu1080_skip_refl_pass(const std::array<Target*, 8>& colors, uint32_t color_count,
                                     const Target* depth) const {
-        if (!gpu1080_half_refl_ || replay60_ || !(frame_number_ & 1)) return 0;
+        if (!gpu1080_half_refl_ || replay60_) return 0;
+#if !NFS_IOS
+        if (!(frame_number_ & 1)) return 0;
+#endif
         if (color_count == 0) return gpu1080_skip_refl_target(depth) ? gpu1080_refl_target(depth) : 0;
         if (color_count == 1) {
             if (!colors[0]) return 0;

@@ -363,6 +363,24 @@
         const char* s = std::getenv("NFS_CUBE_THROTTLE");
         return s ? static_cast<uint32_t>(std::max(0, std::atoi(s))) : 0u;
     }();
+#if NFS_IOS
+    // CP only. Hold one schedule across all clears, draws and copies of a
+    // guest frame, including its dependent cube mip and filter targets.
+    uint32_t ios_cube_interval_ = cube_interval_;
+    void latch_ios_cube_interval() {
+        if (cube_interval_ != 3 || replay60_ || !(n60_present_ || interp_requested_)) return;
+        const int level = ios_thermal_level();
+        ios_cube_interval_ = level >= 2 ? 10u : level == 1 ? 6u : 3u;
+    }
+#endif
+    bool cube_hold_frame() const {
+#if NFS_IOS
+        const auto interval = ios_cube_interval_;
+#else
+        const auto interval = cube_interval_;
+#endif
+        return interval >= 2 && frame_number_ > cube_discovery_frame_ + 1 && frame_number_ % interval;
+    }
     Target* drc_target_ = nullptr;
     uint64_t cube_discovery_frame_ = 0, cube_skips_ = 0, drc_skips_ = 0;
 
@@ -370,8 +388,7 @@
         return skip_drc_ && t && t == drc_target_ && !t->drc_observed && !t->write_back && !tv_targets_.count(t);
     }
     bool reuse_cube(const Target* t) const {
-        return cube_interval_ >= 2 && frame_number_ > cube_discovery_frame_ + 1 &&
-               frame_number_ % cube_interval_ && t && t->ever_drawn && t->written > t->overwritten && !t->pending_clear;
+        return cube_hold_frame() && t && t->ever_drawn && t->written > t->overwritten && !t->pending_clear;
     }
     const uint32_t output_cap_ = [] {
         const char* v = std::getenv("NFS_METALFX_OUT");

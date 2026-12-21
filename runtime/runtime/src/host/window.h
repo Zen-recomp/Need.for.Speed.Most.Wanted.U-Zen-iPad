@@ -29,6 +29,7 @@ bool window_open();
 #if NFS_IOS
 void ios_bind_layer(void* layer, uint32_t w, uint32_t h);
 void ios_resize(uint32_t w, uint32_t h);
+void ios_set_refresh_rate(float hz);
 #endif
 // The window's icon, RGBA rows top first. Main thread only.
 void set_window_icon(const std::vector<uint8_t>& rgba, uint32_t width, uint32_t height);

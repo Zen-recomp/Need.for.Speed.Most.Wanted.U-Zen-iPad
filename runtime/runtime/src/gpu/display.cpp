@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
+#if NFS_IOS
+#include <dispatch/dispatch.h>
+#endif
 
 extern "C" uint64_t cafe_ppc_timebase(void);
 
@@ -39,14 +42,24 @@ void flip(uint64_t now) {
     g_last_flip_vsync = g_vsyncs;
 }
 
+#if NFS_IOS
+// One UIKit producer. Only the existing display thread takes the guest
+// kernel lock. A reset survives even if resume beats the consumer.
+static_assert(std::atomic<int>::is_always_lock_free && std::atomic<uint32_t>::is_always_lock_free);
+std::atomic<int> g_thermal{0};
+constexpr uint32_t kReset = 8;
+std::atomic<uint32_t> g_pending{0};
+dispatch_semaphore_t g_display_signal = dispatch_semaphore_create(0);
+#else
 // Steady-clock nanoseconds of the last host_vsync, and the blanks the
 // timer gave since (under the kernel lock).
 std::atomic<int64_t> g_last_host_vsync{0};
-uint32_t g_timer_vsyncs = 0;
-
 int64_t steady_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+
+#endif
+uint32_t g_timer_vsyncs = 0;
 
 void vsync_locked() {
     const uint64_t now = cafe_ppc_timebase();
@@ -61,6 +74,36 @@ void vsync_locked() {
 void display_main() {
     cafe_set_thread_name("display");
     track_thread_cpu("display");
+#if NFS_IOS
+    // Allow one missed link before fallback. Charge timer blanks only to
+    // this outage, never to a new scene or the first link after a stop.
+    bool tracking = false;
+    auto delay = kRefreshPeriod;
+    for (;;) {
+        const bool signalled = dispatch_semaphore_wait(
+            g_display_signal, dispatch_time(DISPATCH_TIME_NOW, delay.count())) == 0;
+        os::KernelLock lock(os::kernel_mutex());
+        // A timeout racing publication must leave its signal and payload paired.
+        if (!signalled && g_pending.load()) continue;
+        const uint32_t pending = signalled ? g_pending.exchange(0) : 0;
+        if (pending & kReset) {
+            tracking = false;
+            g_timer_vsyncs = 0;
+        }
+        const uint32_t count = pending & ~kReset;
+        if (count) {
+            for (uint32_t i = g_timer_vsyncs; i < count; ++i) vsync_locked();
+            g_timer_vsyncs = 0;
+            tracking = true;
+            delay = kRefreshPeriod * 2;
+        } else {
+            delay = kRefreshPeriod;
+            if (pending & kReset) continue;
+            if (tracking) g_timer_vsyncs = std::min(4u, g_timer_vsyncs + 1);
+            vsync_locked();
+        }
+    }
+#else
     auto next = std::chrono::steady_clock::now();
     for (;;) {
         next += kRefreshPeriod;
@@ -81,10 +124,28 @@ void display_main() {
         // Far behind (debugger, suspended process): resynchronise.
         if (std::chrono::steady_clock::now() - next > kRefreshPeriod * 10) next = std::chrono::steady_clock::now();
     }
+#endif
 }
 
 } // namespace
 
+#if NFS_IOS
+void set_ios_thermal_level(int level) {
+    g_thermal.store(std::clamp(level, 0, 3), std::memory_order_relaxed);
+}
+int ios_thermal_level() { return g_thermal.load(std::memory_order_relaxed); }
+
+void host_vsync(uint32_t count) {
+    count = std::clamp(count, 1u, 4u);
+    uint32_t old = g_pending.load();
+    while (!g_pending.compare_exchange_weak(old, (old & kReset) | std::min(4u, (old & ~kReset) + count))) {}
+    if (!old) dispatch_semaphore_signal(g_display_signal);
+}
+
+void host_vsync_stopped() {
+    if (!g_pending.exchange(kReset)) dispatch_semaphore_signal(g_display_signal);
+}
+#else
 void host_vsync(uint32_t count) {
     os::KernelLock lock(os::kernel_mutex());
     g_last_host_vsync.store(steady_ns());
@@ -99,6 +160,8 @@ void host_vsync_stopped() {
     // blank, at least a period after the host's last.
     g_last_host_vsync.fetch_sub(kRefreshPeriod.count());
 }
+
+#endif
 
 void forget_timer_vsyncs() {
     os::KernelLock lock(os::kernel_mutex());

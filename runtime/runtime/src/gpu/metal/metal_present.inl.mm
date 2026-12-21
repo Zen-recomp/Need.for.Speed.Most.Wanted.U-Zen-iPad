@@ -57,6 +57,14 @@ private:
     bool panel_last_ = false;
     uint32_t panel_window_w_ = 0, panel_window_h_ = 0; // CP only
 
+#if TARGET_OS_IOS
+    bool ios_vsync_pace_ = false;
+    double ios_min_duration(double hz) const {
+        const double target = frame_seconds_;
+        return hz > 20.0 ? std::max(0.0, target - 0.5 / hz) : target * 0.75;
+    }
+#endif
+
     void init_presentation() {
         layer_ = (__bridge CAMetalLayer*)host::create_metal_layer();
         layer_.device = device_;
@@ -93,6 +101,17 @@ private:
         const uint32_t fps = host::display::active().fps;
         frame_seconds_ = 1.0 / (fps >= 15 && fps <= 60 ? fps : 30);
         if (const char* v = std::getenv("NFS_METAL_FRAME_MS")) frame_seconds_ = std::atof(v) / 1000.0;
+#if TARGET_OS_IOS
+        if (n60_present_ && !interp_requested_ && !replay60_) {
+            const char* pace = std::getenv("NFS_IOS_VSYNC_PACE");
+            ios_vsync_pace_ = !pace || *pace == '1';
+            const double hz = host::window_refresh_rate();
+            if (ios_vsync_pace_)
+                std::fprintf(stderr, "nfs: ios_vsync: active (display=%.0f Hz, target=%.2f ms, minDur=%.2f ms)\n",
+                             hz, frame_seconds_ * 1000, ios_min_duration(hz) * 1000);
+            else std::fprintf(stderr, "nfs: ios_vsync: off\n");
+        }
+#endif
     }
 
     MTLViewport picture_viewport(uint32_t w, uint32_t h, id<MTLTexture> image) const {
@@ -152,6 +171,16 @@ private:
                 }
             }];
         }
+#if TARGET_OS_IOS
+        // Non-threaded fallback (e.g. a repeated scan without fresh TV data).
+        if (n60_present_ && !interp_requested_ && !replay60_) {
+            if (ios_vsync_pace_) [cmd() presentDrawable:drawable afterMinimumDuration:ios_min_duration(hz)];
+            else [cmd() presentDrawable:drawable];
+            return;
+        }
+        // Preserve the pre-existing 60 Hz fallback for 30 fps and interpolation.
+        hz = 60.0;
+#endif
         static const bool no_pace = std::getenv("NFS_INTERP_NOPACE") != nullptr; // (diagnosis: plain presents)
         if (no_pace) {
             [cmd() presentDrawable:drawable];
@@ -1081,7 +1110,14 @@ private:
                         }
                     }];
                 }
-                [cb presentDrawable:d];
+#if TARGET_OS_IOS
+                if (ios_vsync_pace_) {
+                    const double hz = host::window_refresh_rate();
+                    const double minDur = ios_min_duration(hz);
+                    [cb presentDrawable:d afterMinimumDuration:minDur];
+                } else
+#endif
+                    [cb presentDrawable:d];
             }
             if (last) {
                 {

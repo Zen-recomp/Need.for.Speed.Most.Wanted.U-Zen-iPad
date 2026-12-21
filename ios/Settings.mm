@@ -57,7 +57,8 @@ static NSURL *settingsFile() {
 static NSMutableDictionary *values() {
     static NSMutableDictionary *v;
     if (!v) {
-        v=[@{@"gyroStyle":@0,@"gyroSens":@5,@"gyroDead":@.5,@"gyroMeter":@0,@"gyroCurve":@0,@"hudLift":@1,
+        v=[@{@"vsync":@1,@"coolCpu":@0,
+             @"gyroStyle":@0,@"gyroSens":@5,@"gyroDead":@.5,@"gyroMeter":@0,@"gyroCurve":@0,@"hudLift":@1,
              @"hudSecondary":@0,@"opacity":@.65,@"scale":@1,@"haptics":@1,@"fill":@1} mutableCopy];
         NSDictionary *saved=[NSDictionary dictionaryWithContentsOfURL:settingsFile()];
         for (NSString *k in saved) {
@@ -149,10 +150,19 @@ void NFSApply(CGSize size) {
     }
     for (auto key : {"NFS_TRUE60","NFS_N60_TIMES","NFS_N60_PRESENT","NFS_N60_FAST_DRAW",
         "NFS_N60_GLOCK_DIRECT","NFS_N60_PACE","NFS_N60J_WAKE","NFS_N60L_FAST_RESV",
-        "NFS_N60L_CLOCK_SLEEP","NFS_GPU1080_PACE_FIX","NFS_PRES_DEDICATED_QUEUE","NFS_PRES_PACING"}) {
+        "NFS_N60L_CLOCK_SLEEP","NFS_GPU1080_PACE_FIX","NFS_PRES_DEDICATED_QUEUE","NFS_PRES_PACING",
+        "NFS_BT_CP_OPT","NFS_N60L_AX_CORE0","NFS_N60L_FAST_SYNC","NFS_HD60_METALFX",
+        "NFS_N60_PANEL_DIRECT","NFS_GPU1080_BLIT_PRESENT"}) {
         if (native60) setenv(key,"1",1); else unsetenv(key);
     }
     setenv("NFS_BT_THERMAL","0",1);
+    if (native60) {
+        setenv("NFS_IOS_VSYNC_PACE",NFSValue(@"vsync")?"1":"0",1);
+        setenv("NFS_BT_CP_ECORE",NFSValue(@"coolCpu")?"1":"0",1);
+    } else {
+        unsetenv("NFS_IOS_VSYNC_PACE");
+        unsetenv("NFS_BT_CP_ECORE");
+    }
     if (frameGen) {
         constexpr const char *interpScale[]={"1","0.75","0.67"};
         setenv("NFS_METALFX_INTERP","1",1);
@@ -162,7 +172,7 @@ void NFSApply(CGSize size) {
     } else {
         unsetenv("NFS_METALFX_INTERP");
         unsetenv("NFS_INTERP_SCALE");
-        setenv("NFS_N60_PANEL",native60&&!fx?"1":"0",1);
+        setenv("NFS_N60_PANEL",native60?"1":"0",1);
         setenv("NFS_SMOOTH60","0",1);
     }
     if (native60 || frameGen) unsetenv("NFS_ADAPTIVE_FLIP");
@@ -388,10 +398,12 @@ UIView *NFSOptions(NFSPage page, Change changed) {
     if (page==NFSPage::Graphics) return NFSStack(@[
         group(@"DISPLAY",@"display",@[
             choice(@"Frame rate",@"Frame Gen 60 runs coolest on iPadOS 26+",@"fps",@[@"30 fps",@"Frame Gen 60",@"Native 60"]),
+            choice(@"VSync pace",@"Even frame timing in Native 60",@"vsync"),
             choice(@"Resolution",@"720p + MetalFX stays coolest at 60 fps",@"res",@[@"720p",@"900p",@"1080p"]),
             choice(@"Screen fit",@"Expand the field of view",@"fill",@[@"16:9",@"Fill iPad"])]),
         group(@"RENDERING",@"square.3.layers.3d",@[
             choice(@"MetalFX Spatial",@"Upscale to the display",@"fx"),
+            choice(@"Cool CPU mode",@"Lower GPU thread priority in Native 60",@"coolCpu"),
             choice(@"Metal HUD",@"Show GPU performance",@"hud")])],16,NO);
     if (page==NFSPage::System) return NFSStack(@[
         group(@"STARTUP",@"power",@[

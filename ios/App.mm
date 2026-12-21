@@ -9,6 +9,8 @@
 #include "cafe/input.h"
 #include "cafe/vfs.h"
 #include "host/window.h"
+#include "gpu/gpu.h"
+#include <algorithm>
 #include <pthread.h>
 #include <string>
 #include <cstdio>
@@ -17,6 +19,11 @@
 int cafe_ios_run_game(const char *);
 namespace {
 bool playing,background;
+void updateScreen(UIWindow *window) {
+    NSInteger hz=window.windowScene.screen.maximumFramesPerSecond;
+    if (hz<=0) hz=UIScreen.mainScreen.maximumFramesPerSecond;
+    cafe::host::ios_set_refresh_rate(hz>0 ? float(hz) : 60.f);
+}
 std::atomic<int> result{0};
 #if NFS_IOS_SHELL
 CAMetalLayer *layer;
@@ -57,6 +64,22 @@ void showInput(const NFSIOSFrame& f) {
 }
 #else
 std::string game;
+CFTimeInterval lastTimestamp=0;
+CFTimeInterval sessionStart=0;
+id thermalObserver;
+void reportThermal() {
+    const int level=std::clamp(int(NSProcessInfo.processInfo.thermalState),0,3);
+    cafe::gpu::set_ios_thermal_level(level);
+    constexpr const char *states[]={"Nominal","Fair","Serious","Critical"};
+    fprintf(stderr,"nfs: ios_thermal: t=%.0fs state=%s\n",CACurrentMediaTime()-sessionStart,states[level]);
+}
+void startThermal() {
+    sessionStart=CACurrentMediaTime();
+    thermalObserver=[NSNotificationCenter.defaultCenter
+        addObserverForName:NSProcessInfoThermalStateDidChangeNotification object:nil
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *) { reportThermal(); }];
+    reportThermal();
+}
 void *runGame(void *) {
     @autoreleasepool { result.store(cafe_ios_run_game(game.c_str())==0?1:-1); }
     return nullptr;
@@ -66,6 +89,10 @@ void *runGame(void *) {
 void setBackground(bool stop) {
     if (!playing || background==stop) return;
     background=stop;
+#if !NFS_IOS_SHELL
+    lastTimestamp=0;
+    if (stop) cafe::gpu::host_vsync_stopped();
+#endif
     if (stop) {
         nfs::lifecycle::pause(true);
         nfs_ios_set_active(false);
@@ -147,11 +174,17 @@ NFSIOSFrame pollInput() {
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (!self.window || CGRectIsEmpty(self.bounds)) return;
+    updateScreen(self.window);
     CGFloat scale=self.window.screen.scale;
     CAMetalLayer *metal=(CAMetalLayer *)self.layer;
     metal.contentsScale=scale;
-    metal.drawableSize=CGSizeMake(round(self.bounds.size.width*scale),round(self.bounds.size.height*scale));
-    cafe::host::ios_resize((uint32_t)metal.drawableSize.width,(uint32_t)metal.drawableSize.height);
+    const CGSize pixels=CGSizeMake(round(self.bounds.size.width*scale),round(self.bounds.size.height*scale));
+    // After startup only the renderer chooses the capped drawable size.
+#if !NFS_IOS_SHELL
+    if (!playing)
+#endif
+        metal.drawableSize=pixels;
+    cafe::host::ios_resize((uint32_t)pixels.width,(uint32_t)pixels.height);
 }
 @end
 
@@ -166,6 +199,7 @@ NFSIOSFrame pollInput() {
 - (void)loadView { self.view=[Canvas new]; }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (NSString *)startInWindow:(UIWindow *)window archive:(NSURL *)url {
+    updateScreen(window);
     CAMetalLayer *metal=(CAMetalLayer *)self.view.layer;
     metal.device=MTLCreateSystemDefaultDevice();
     if (!metal.device) return @"Metal unavailable.";
@@ -189,6 +223,8 @@ NFSIOSFrame pollInput() {
     if (!cafe::host::open_window("NFS iPad")) return @"Display unavailable.";
     NFSAudioStart();
 #if !NFS_IOS_SHELL
+    lastTimestamp=0;
+    startThermal();
     game=url.fileSystemRepresentation;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -212,7 +248,12 @@ NFSIOSFrame pollInput() {
 #if NFS_IOS_SHELL
     showInput(f);
 #else
-    if (result.load()) {
+    if (!result.load()) {
+        const double target=link.targetTimestamp;
+        const double ticks=lastTimestamp>0 ? (target-lastTimestamp)*60.0 : 1.0;
+        lastTimestamp=target;
+        cafe::gpu::host_vsync(uint32_t(std::clamp(std::round(ticks),1.0,4.0)));
+    } else {
         [self active:NO];
         UILabel *message=NFSText(@"Game session ended. Relaunch to start again.",20,YES);
         message.frame=self.view.bounds;
@@ -223,12 +264,19 @@ NFSIOSFrame pollInput() {
 }
 - (void)active:(BOOL)active {
     if (!playing || (active && result.load())) return;
+    if (active) updateScreen(self.view.window);
     display.paused=!active;
     setBackground(!active);
 }
 - (void)shutdown {
     [self active:NO];
     [display invalidate]; display=nil;
+#if !NFS_IOS_SHELL
+    lastTimestamp=0;
+    cafe::gpu::host_vsync_stopped();
+    if (thermalObserver) [NSNotificationCenter.defaultCenter removeObserver:thermalObserver];
+    thermalObserver=nil;
+#endif
     playing=false;
     nfs_ios_detach();
     NFSAudioStop();
@@ -265,6 +313,10 @@ static NFSGameViewController *sessionController;
         return nil;
     });
     [self.window makeKeyAndVisible];
+}
+- (void)windowScene:(UIWindowScene *)scene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previous
+    interfaceOrientation:(UIInterfaceOrientation)orientation traitCollection:(UITraitCollection *)traits {
+    updateScreen(self.window);
 }
 - (void)sceneWillResignActive:(UIScene *)scene { [sessionController active:NO]; }
 - (void)sceneDidEnterBackground:(UIScene *)scene {

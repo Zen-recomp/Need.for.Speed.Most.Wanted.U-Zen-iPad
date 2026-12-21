@@ -200,7 +200,12 @@ public:
         if (hd60_tiles_) std::fprintf(stderr, "nfs: hd60_tiles: NFS_HD60_TILES=1 active\n");
         if (gpu1080_half_fx_) std::fprintf(stderr, "nfs: gpu1080_half_fx: NFS_GPU1080_HALF_FX=1 active (k=0 full scale, k>=1 blurry pyramid at 1x)\n");
         if (gpu1080_fast_cube_) std::fprintf(stderr, "nfs: gpu1080_fast_cube: NFS_GPU1080_FAST_CUBE=1 active (incremental cube/mip slice blits + single mipgen)\n");
+#if NFS_IOS
+        latch_ios_cube_interval();
+        if (gpu1080_half_refl_) std::fprintf(stderr, "nfs: gpu1080_half_refl: cube_interval=%u road_interval=2\n", ios_cube_interval_);
+#else
         if (gpu1080_half_refl_) std::fprintf(stderr, "nfs: gpu1080_half_refl: NFS_GPU1080_HALF_REFL=1 active (30 Hz cube + chain + 512x128 road refl; shadows stay 60 Hz)\n");
+#endif
         if (gpu1080_blit_present_) std::fprintf(stderr, "nfs: gpu1080_blit_present: NFS_GPU1080_BLIT_PRESENT=1 active (1:1 blit copy to drawable when format/size match)\n");
         if (pres_ded_queue_) {
             present_queue_ = [device_ newCommandQueue];
@@ -521,6 +526,9 @@ public:
         last_logical_ = {};
         ++frames_; ++total_frames_;
         ++frame_number_;
+#if NFS_IOS
+        latch_ios_cube_interval();
+#endif
         const double t = now_seconds();
         if (t - window_start_ >= 10.0) {
             sampleProcessCpu(t, false);
@@ -660,6 +668,9 @@ public:
                 gpu1080_fc_mipgen_skipped_ = gpu1080_fc_mipgen_done_ = 0;
             }
             if (gpu1080_half_refl_) {
+#if NFS_IOS
+                std::fprintf(stderr, "nfs: gpu1080_half_refl: cube_interval=%u road_interval=2\n", ios_cube_interval_);
+#endif
                 std::fprintf(stderr, "nfs: gpu1080_half_refl: skipped_draws cube=%llu chain=%llu road=%llu skipped_clears=%llu skipped_copies=%llu\n",
                              static_cast<unsigned long long>(gpu1080_refl_draws_[1]),
                              static_cast<unsigned long long>(gpu1080_refl_draws_[2]),
