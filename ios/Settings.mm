@@ -57,7 +57,7 @@ static NSURL *settingsFile() {
 static NSMutableDictionary *values() {
     static NSMutableDictionary *v;
     if (!v) {
-        v=[@{@"vsync":@1,@"coolCpu":@0,
+        v=[@{@"vsync":@1,
              @"gyroStyle":@0,@"gyroSens":@5,@"gyroDead":@.5,@"gyroMeter":@0,@"gyroCurve":@0,@"hudLift":@1,
              @"hudSecondary":@0,@"opacity":@.65,@"scale":@1,@"haptics":@1,@"fill":@1} mutableCopy];
         NSDictionary *saved=[NSDictionary dictionaryWithContentsOfURL:settingsFile()];
@@ -68,6 +68,12 @@ static NSMutableDictionary *values() {
             } else if ([value isKindOfClass:NSNumber.class] && std::isfinite([value doubleValue])) v[k]=value;
         }
         if (!v[@"res"]) v[@"res"]=[v[@"hd"] boolValue]?@2:@0;
+        // 540p was added in front of 720p/900p/1080p: shift a saved choice once.
+        if (![v[@"resV2"] boolValue]) {
+            v[@"res"]=@(std::clamp([v[@"res"] integerValue],(NSInteger)0,(NSInteger)2)+1);
+            v[@"resV2"]=@1;
+        }
+        [v removeObjectForKey:@"coolCpu"];
         if (!v[@"fps"]) v[@"fps"]=[v[@"fast"] boolValue]?@2:@0;
         // The new travel scale is independent of legacy gain and dead.
         v[@"gyroSens"]=@(std::round(std::clamp([v[@"gyroSens"] doubleValue],0.,10.)));
@@ -117,10 +123,10 @@ void NFSPrepare() {
 void NFSApply(CGSize size) {
     NFSPrepare();
     const NSInteger fpsMode=optionIndex(@"fps",3);
-    const NSInteger res=optionIndex(@"res",3);
+    const NSInteger res=optionIndex(@"res",4);
     const bool native60=fpsMode==2, frameGen=fpsMode==1;
     const bool fx=NFSValue(@"fx")!=0;
-    constexpr const char *scales[]={"1","1.25","1.5"};
+    constexpr const char *scales[]={"0.75","1","1.25","1.5"};
     setenv("TTT2_SCALE",scales[res],1);
     setenv("TTT2_FPS",native60?"60":"30",1);
     setenv("NFS_ASPECT",NFSValue(@"fill")?"auto":"16:9",1);
@@ -156,15 +162,14 @@ void NFSApply(CGSize size) {
         if (native60) setenv(key,"1",1); else unsetenv(key);
     }
     setenv("NFS_BT_THERMAL","0",1);
+    unsetenv("NFS_BT_CP_ECORE"); // Cool CPU mode raised CP encode to 13-18 ms on device
     if (native60) {
         setenv("NFS_IOS_VSYNC_PACE",NFSValue(@"vsync")?"1":"0",1);
-        setenv("NFS_BT_CP_ECORE",NFSValue(@"coolCpu")?"1":"0",1);
     } else {
         unsetenv("NFS_IOS_VSYNC_PACE");
-        unsetenv("NFS_BT_CP_ECORE");
     }
     if (frameGen) {
-        constexpr const char *interpScale[]={"1","0.75","0.67"};
+        constexpr const char *interpScale[]={"1","1","0.75","0.67"};
         setenv("NFS_METALFX_INTERP","1",1);
         setenv("NFS_INTERP_SCALE",interpScale[res],1);
         unsetenv("NFS_N60_PANEL");
@@ -366,9 +371,9 @@ UIView *NFSOptions(NFSPage page, Change changed) {
         if (items) {
             control=NFSSegments(items,optionIndex(key,items.count));
             BOOL rates=[key isEqual:@"fps"];
-            if (rates || [key isEqual:@"hudSecondary"])
+            if (rates || [key isEqual:@"hudSecondary"] || [key isEqual:@"res"])
                 ((UISegmentedControl *)control).apportionsSegmentWidthsByContent=YES;
-            CGFloat controlWidth=rates?286:([key isEqual:@"hudSecondary"]?222:width);
+            CGFloat controlWidth=rates?286:[key isEqual:@"res"]?260:([key isEqual:@"hudSecondary"]?222:width);
             [control.widthAnchor constraintEqualToConstant:controlWidth].active=YES;
         } else {
             UISwitch *s=[UISwitch new];
@@ -399,11 +404,10 @@ UIView *NFSOptions(NFSPage page, Change changed) {
         group(@"DISPLAY",@"display",@[
             choice(@"Frame rate",@"Frame Gen 60 runs coolest on iPadOS 26+",@"fps",@[@"30 fps",@"Frame Gen 60",@"Native 60"]),
             choice(@"VSync pace",@"Even frame timing in Native 60",@"vsync"),
-            choice(@"Resolution",@"720p + MetalFX stays coolest at 60 fps",@"res",@[@"720p",@"900p",@"1080p"]),
+            choice(@"Resolution",@"540p + MetalFX stays coolest in Native 60",@"res",@[@"540p",@"720p",@"900p",@"1080p"]),
             choice(@"Screen fit",@"Expand the field of view",@"fill",@[@"16:9",@"Fill iPad"])]),
         group(@"RENDERING",@"square.3.layers.3d",@[
             choice(@"MetalFX Spatial",@"Upscale to the display",@"fx"),
-            choice(@"Cool CPU mode",@"Lower GPU thread priority in Native 60",@"coolCpu"),
             choice(@"Metal HUD",@"Show GPU performance",@"hud")])],16,NO);
     if (page==NFSPage::System) return NFSStack(@[
         group(@"STARTUP",@"power",@[

@@ -370,7 +370,12 @@
     void latch_ios_cube_interval() {
         if (cube_interval_ != 3 || replay60_ || !(n60_present_ || interp_requested_)) return;
         const int level = ios_thermal_level();
-        ios_cube_interval_ = level >= 2 ? 10u : level == 1 ? 6u : 3u;
+        if (n60_present_ && !interp_requested_) {
+            // Native 60 sheds GPU watts from the start, before iPadOS throttles at Serious.
+            ios_cube_interval_ = level >= 2 ? 12u : level == 1 ? 10u : 6u;
+        } else {
+            ios_cube_interval_ = level >= 2 ? 10u : level == 1 ? 6u : 3u;
+        }
     }
 #endif
     bool cube_hold_frame() const {

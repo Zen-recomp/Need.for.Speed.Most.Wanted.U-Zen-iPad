@@ -56,7 +56,7 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 |---|---|
 | **No JIT / Free Sideload** | Pure ahead-of-time ARM64 native binary compiled with direct calls, lean float math, `-mcpu=apple-m1`, and profile-guided optimization (PGO). Works with free Apple ID sideloading (Sideloadly / Xcode). |
 | **Frame Gen 60 & Native 60** | Choose between **Frame Gen 60** (30 fps game simulation + Apple MetalFX Frame Interpolation for a cool, **stable ~59–60 fps** on iPadOS 26+), **Native 60** (full 60 Hz simulation), and **30 fps**. |
-| **Native Metal Renderer & Async Shaders** | Direct Wii U GX2/Latte → Metal renderer with background **async Metal shader & pipeline compilation** (eliminating shader freezes), persistent shader cache (`Application Support`), **720p / 900p / 1080p** render scales, **MetalFX Spatial** upscaling, and optional Metal performance HUD. |
+| **Native Metal Renderer & Async Shaders** | Direct Wii U GX2/Latte → Metal renderer with background **async Metal shader & pipeline compilation** (eliminating shader freezes), persistent shader cache (`Application Support`), **540p / 720p / 900p / 1080p** render scales, **MetalFX Spatial** upscaling, and optional Metal performance HUD. |
 | **Apple Game Mode** | Declares `LSSupportsGameMode` and `GCSupportsGameMode` so iPadOS prioritizes CPU/GPU clocks and reduces Bluetooth controller latency. |
 | **Controller Support (Recommended)** | Native iPadOS `GameController` support for **Xbox, DualSense, DualShock 4, and MFi controllers** with full analog throttle, brake, and steering. Connecting a controller automatically hides the touch overlay. |
 | **Native iPad Launcher** | Full-screen iPadOS launcher with **Graphics / Controls / System** tabs, `.wua` Files picker & SHA-256 verification, live controller status, shader cache manager, and session log viewer/sharer. Saves are directly accessible in the iPad **Files** app under `Documents/Saves`. |
@@ -69,7 +69,8 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 Tested on an **iPad Pro 11-inch (M1, 8 GB RAM, iPadOS 27.0, free Apple ID sideload)**:
 
 - **Frame Gen 60 + 720p + MetalFX Spatial ON (Recommended):** Holds a **stable ~59–60 fps** with significantly lower heat on a fanless iPad (30 Hz simulation + Apple MetalFX optical-flow frame generation).
-- **Native 60 + 720p:** Full 60 Hz simulation; holds 60 fps while cool and stays smooth with PGO + Game Mode.
+- **Native 60 + 720p:** Full 60 Hz simulation; holds 60 fps while cool and stays smooth with PGO + Game Mode. If the iPad heats up and fps drops, the game keeps running at full speed instead of slow motion.
+- **Native 60 + 540p + MetalFX Spatial:** The coolest Native 60 setting for long sessions on the fanless M1 iPad Pro.
 - **Native 60 + 1080p:** Sharpest output; heavier on GPU thermals during long sessions on the fanless M1 iPad Pro.
 
 ---
