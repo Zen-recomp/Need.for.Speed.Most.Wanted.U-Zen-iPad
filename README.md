@@ -69,7 +69,7 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 Tested on an **iPad Pro 11-inch (M1, 8 GB RAM, iPadOS 27.0, free Apple ID sideload)**:
 
 - **Frame Gen 60 + 720p + MetalFX Spatial ON (Recommended):** Holds a **stable ~59–60 fps** with significantly lower heat on a fanless iPad (30 Hz simulation + Apple MetalFX optical-flow frame generation).
-- **Native 60 + 720p:** Full 60 Hz simulation; holds 60 fps while cool and stays smooth with PGO + Game Mode. If the iPad heats up and fps drops, the game keeps running at full speed instead of slow motion.
+- **Native 60 + 720p:** Full 60 Hz simulation; holds 60 fps while cool and stays smooth with PGO + Game Mode.
 - **Native 60 + 540p + MetalFX Spatial:** The coolest Native 60 setting for long sessions on the fanless M1 iPad Pro.
 - **Native 60 + 1080p:** Sharpest output; heavier on GPU thermals during long sessions on the fanless M1 iPad Pro.
 
