@@ -58,7 +58,7 @@ Looking for the macOS version? See **[Need.for.Speed.Most.Wanted.U-Zen](https://
 | **Apple Game Mode** | Declares `LSSupportsGameMode` and `GCSupportsGameMode` so iPadOS prioritizes CPU/GPU clocks and reduces Bluetooth controller latency. |
 | **Controller Support (Recommended)** | Native iPadOS `GameController` support for **Xbox, DualSense, DualShock 4, and MFi controllers** with full analog throttle, brake, and steering. Connecting a controller automatically hides the touch overlay. |
 | **Native iPad Launcher** | Full-screen iPadOS launcher with **Graphics / Controls / System** tabs, `.wua` Files picker & SHA-256 verification, live controller status, shader cache manager, and session log viewer/sharer. Saves are directly accessible in the iPad **Files** app under `Documents/Saves`. |
-| **Experimental Touch & Gyro HUD** | Customizable translucent racing HUD (angled pedals, left/right steering arrows or 1D slider, Bank/Wheel gyro with optional Steering Meter, EasyDrive gestures, free drag/resize/per-button opacity editor, and secondary button Dim/Hide). *Marked experimental — still actively being improved.* |
+| **Experimental Touch & Gyro HUD** | Customizable translucent racing HUD (angled pedals, left/right steering arrows, 1D slider or floating joystick, Bank/Wheel gyro with Smooth or Direct tilt curve and optional Steering Meter, Low/Mid/High control height, EasyDrive gestures, free drag/resize/per-button opacity editor, and secondary button Dim/Hide). *Marked experimental — still actively being improved.* |
 
 ---
 
@@ -144,8 +144,9 @@ Pair any **Xbox**, **DualSense**, **DualShock 4**, or **MFi** controller via Blu
 - Touch controls hide automatically as soon as a controller is active.
 
 ### On-Screen Touch & Gyro Controls *(Experimental — Work in Progress)*
-- **Buttons mode:** Left/Right steering arrows or 1D horizontal slider + angled Gas/Brake pedals + Nitro (`B`) & Drift (`A`) + EasyDrive top-left swipes/D-pad + top-right action pills (`X`, `Y`, `Map`, `Pause`, `Menu Pad`, `⚙`).
-- **Gyro mode:** **Bank** (dip left/right edge) or **Wheel** (flat rotation), `0–10` sensitivity, `0.5°` deadzone steps, and optional live **Steering Meter**.
+- **Buttons mode:** Left/Right steering arrows, 1D horizontal slider or a floating **Joystick** (push up = gas, pull down = brake) + angled Gas/Brake pedals + Nitro (`B`) & Drift (`A`) + EasyDrive top-left swipes/D-pad + top-right action pills (`X`, `Y`, `Map`, `Pause`, `Menu Pad`, `⚙`).
+- **Gyro mode:** **Bank** (dip left/right edge) or **Wheel** (flat rotation), **Smooth** (default, gentle near center, full lock at 50° on step 5) or **Direct** (full lock at 32° on step 5) tilt curve, `0–10` sensitivity, `0.5°` deadzone steps, and optional live **Steering Meter**.
+- **Control height:** Low / Mid / High raises the thumb controls to keep the minimap and speedometer visible.
 - **Customize HUD:** Tap **`⚙` → Customize HUD** in-game to freely drag, resize (`60–160%`), and adjust per-button opacity (`10–100%`) for Buttons and Gyro modes separately.
 
 ---
