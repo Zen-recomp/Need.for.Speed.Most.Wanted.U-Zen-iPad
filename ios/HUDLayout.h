@@ -9,11 +9,12 @@
 // the touch rectangles, so a small icon needn't be a small target.
 namespace nfs::hud {
 enum Zone { Left,Right,Slider,Gas,Brake,Nitro,Drift,Swipe,Up,Down,Back,Select,
-            Accept,Cancel,Y,L,R,X,LS,RS,Minus,Pause,Gear,Pad,Start,Count };
+            Accept,Cancel,Y,L,R,X,LS,RS,Minus,Pause,Gear,Pad,Stick,Start,Count };
 constexpr uint32_t mask(int z) {
     using namespace cafe::os::vpad;
     constexpr uint32_t bits[Count]={0,0,0,kZR,kZL,kB,kA,0,kUp,kDown,kLeft,kRight,
-        kA,kB,kY,kL,kR,kX,kStickL,kStickR,kMinus,0,0,0,0};
+        kA,kB,kY,kL,kR,kX,kStickL,kStickR,kMinus,0,0,0,0,0};
+    static_assert(sizeof(bits)/sizeof(bits[0])==Count,"one Wii U bit per zone");
     return bits[z];
 }
 struct Box {
@@ -25,8 +26,11 @@ struct Box {
 inline constexpr const char *names[Start]={
     "Steer Left","Steer Right","Slider","Gas","Brake","Nitro","Drift","EasyDrive",
     "Up","Down","Left","Right","Confirm","Back","Y","L","R","X","LS","RS","Map",
-    "Pause","Settings","Menu Pad"
+    "Pause","Settings","Menu Pad","Joystick"
 };
+static_assert(sizeof(names)/sizeof(names[0])==Start,"one saved name per zone");
+// Button steering styles. Gyro mode ignores this.
+enum Style { Arrows=0, OneSlider=1, Joystick=2 };
 enum class Secondary { Follow,Dim,Hide };
 constexpr bool secondaryKey(int z,bool menu) {
     return !menu && (z==X || z==Y || z==Minus || z==L || z==R);
@@ -69,7 +73,8 @@ struct Layout {
     std::array<Box,Count> target{};
     std::array<Box,Count> base{};
     Box list{};
-    void arrange(double w,double h,double scale,bool gyro,bool slider,bool pad,bool menu,bool raw,bool paused,
+    double lift{}; // raises the driving cluster to keep the minimap clear
+    void arrange(double w,double h,double scale,bool gyro,int slider,bool pad,bool menu,bool raw,bool paused,
                  const Overrides& custom={},bool folded=false,bool editing=false,
                  Secondary policy=Secondary::Follow) {
         list={};
@@ -107,9 +112,10 @@ struct Layout {
         double dx=std::min(.5,b.w*k/(2*w)),dy=std::min(.5,b.h*k/(2*h));
         p.set(std::clamp(cx/w,dx,1.-dx),std::clamp(cy/h,dy,1.-dy),s);
     }
-    void defaults(double w,double h,double scale,bool gyro,bool slider,bool pad,bool menu,bool raw,bool paused) {
+    void defaults(double w,double h,double scale,bool gyro,int slider,bool pad,bool menu,bool raw,bool paused) {
         target.fill({});
-        const double side=24,top=20,bottom=h-24,edge=w-side;
+        const double raise=menu?0.:std::clamp(lift,0.,std::max(0.,h*.3));
+        const double side=24,top=20,bottom=h-24-raise,edge=w-side;
         double s=std::clamp(scale,.88,1.12);
         auto corner=[&](Zone z,bool left,double dx,double dy,double width,double height) {
             target[z]={left?side+dx*s:edge-(dx+width)*s,bottom-(dy+height)*s,width*s,height*s};
@@ -140,12 +146,20 @@ struct Layout {
         }
         if (pad) cross(side,top,46);
         else target[Swipe]={side,top,std::min(310.,w*.31),std::min(256.,h*.36)};
+        const bool stick=!gyro && slider==Joystick;
         if (!gyro) {
-            if (slider) corner(Slider,true,0,2,185,78);
+            if (stick) corner(Stick,true,0,0,250,200);
+            else if (slider) corner(Slider,true,0,2,185,78);
             else {
                 corner(Left,true,0,0,92,86);
                 corner(Right,true,92,0,92,86);
             }
+        }
+        if (stick) {
+            // The stick already drives gas and brake. Nitro and drift grow.
+            corner(Nitro,false,0,0,84,84);
+            corner(Drift,false,94,0,76,76);
+            return;
         }
         corner(Gas,false,0,0,76,120);
         corner(Nitro,false,8,122,64,64);
@@ -202,6 +216,13 @@ struct Contacts {
     std::array<unsigned,Count> holds{};
     uint32_t presses{};
     float slide{};
+    float stickX{},stickY{};
+    double stickX0{},stickY0{};
+    static constexpr double stickRadius=72, pedal=.45;
+    void updateStick(double x,double y) {
+        stickX=NFSSteering::stickAxis(x-stickX0,stickRadius);
+        stickY=NFSSteering::stickAxis(y-stickY0,stickRadius);
+    }
     Contact *find(const void *id) {
         for (auto& c:slots) if (c.id==id) return &c;
         return nullptr;
@@ -211,11 +232,12 @@ struct Contacts {
         slide=NFSSteering::slider(x,b.x+b.w*.5,b.w*(.5-24./185.));
     }
     bool begin(const void *id,int z,double x,double y,const Layout& layout) {
-        if (!id || find(id) || z<0 || z>=Count || (z==Slider && holds[Slider])) return false;
+        if (!id || find(id) || z<0 || z>=Count || ((z==Slider || z==Stick) && holds[z])) return false;
         Contact *c=find(nullptr);
         if (!c) return false;
         *c={id,z,{x,y}};
         if (z==Slider) updateSlide(x,layout.target[z]);
+        if (z==Stick) { stickX0=x; stickY0=y; stickX=stickY=0; }
         if (++holds[z]==1) presses|=mask(z);
         return true;
     }
@@ -230,6 +252,7 @@ struct Contacts {
                 else c->gesture.move(cockpit,x,y);
             }
             if (z==Slider) updateSlide(x,layout.target[z]);
+            if (z==Stick && !end) updateStick(x,y);
             if (!end && (z==Left || z==Right)) {
                 int target=layout.hit(x,y,false);
                 if ((target==Left || target==Right) && target!=z) {
@@ -239,12 +262,18 @@ struct Contacts {
         }
         if (end) {
             if (z==Slider) slide=0;
+            if (z==Stick) stickX=stickY=0;
             if (--holds[z]==0 && cancel) presses&=~mask(z);
             *c={};
         }
     }
     void read(NFSIOSFrame &frame) {
         for (int i=0;i<Count;++i) if (holds[i]) frame.buttons|=mask(i);
+        if (holds[Stick]) {
+            using namespace cafe::os::vpad;
+            if (stickY<-pedal) frame.buttons|=kZR;
+            if (stickY>pedal) frame.buttons|=kZL;
+        }
         frame.presses=presses; presses=0;
     }
 };

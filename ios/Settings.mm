@@ -57,7 +57,7 @@ static NSURL *settingsFile() {
 static NSMutableDictionary *values() {
     static NSMutableDictionary *v;
     if (!v) {
-        v=[@{@"gyroStyle":@0,@"gyroSens":@5,@"gyroDead":@.5,@"gyroMeter":@0,
+        v=[@{@"gyroStyle":@0,@"gyroSens":@5,@"gyroDead":@.5,@"gyroMeter":@0,@"gyroCurve":@0,@"hudLift":@1,
              @"hudSecondary":@0,@"opacity":@.65,@"scale":@1,@"haptics":@1,@"fill":@1} mutableCopy];
         NSDictionary *saved=[NSDictionary dictionaryWithContentsOfURL:settingsFile()];
         for (NSString *k in saved) {
@@ -72,6 +72,9 @@ static NSMutableDictionary *values() {
         v[@"gyroSens"]=@(std::round(std::clamp([v[@"gyroSens"] doubleValue],0.,10.)));
         v[@"gyroDead"]=@(std::round(std::clamp([v[@"gyroDead"] doubleValue],0.,6.)*2.)/2.);
         v[@"gyroStyle"]=@(std::round(std::clamp([v[@"gyroStyle"] doubleValue],0.,1.)));
+        v[@"gyroCurve"]=@(std::round(std::clamp([v[@"gyroCurve"] doubleValue],0.,1.)));
+        v[@"hudLift"]=@(std::round(std::clamp([v[@"hudLift"] doubleValue],0.,2.)));
+        v[@"slider"]=@(std::round(std::clamp([v[@"slider"] doubleValue],0.,2.)));
         v[@"hudSecondary"]=@(std::round(std::clamp([v[@"hudSecondary"] doubleValue],0.,2.)));
         v[@"opacity"]=@(std::round(std::clamp([v[@"opacity"] doubleValue],.1,1.)*100.)/100.);
     }
@@ -260,7 +263,7 @@ using Change = void (^)(NSString *);
 NSString *reading(NSString *key,float value) {
     if ([key isEqual:@"gyroSens"]) {
         int step=int(std::lround(value));
-        return [NSString stringWithFormat:@"%d · %d°",step,NFSSteering::lockFor(step)];
+        return [NSString stringWithFormat:@"%d · %d°",step,NFSSteering::lockFor(step,int(NFSValue(@"gyroCurve")))];
     }
     if ([key isEqual:@"gyroDead"]) return [NSString stringWithFormat:@"%.1f°",value];
     if ([key isEqual:@"scale"]) return value<.94?@"Compact":value>1.06?@"Large":@"Medium";
@@ -404,11 +407,12 @@ UIView *NFSOptions(NFSPage page, Change changed) {
                        ({ UILabel *l=NFSText(@"Tap the D-pad icon at top-right anytime to navigate menus without pausing.",14,NO); l.textColor=NFSMuted(); l; })],12,NO)])],16,NO);
     NSArray *drive=@[
         choice(@"Steering",@"Touch or tilt",@"mode",@[@"Buttons",@"Gyro"]),
-        choice(@"Button style",@"Steer with one thumb",@"slider",@[@"Arrows",@"1D slider"]),
+        choice(@"Button style",@"Arrows, slider or joystick",@"slider",@[@"Arrows",@"Slider",@"Joystick"]),
         choice(@"Auto-Gas",@"Brake overrides gas",@"gas"),
         choice(@"EasyDrive",@"Top-left navigation",@"pad",@[@"Swipes",@"D-pad"])];
     NSMutableArray *tilt=[NSMutableArray arrayWithArray:@[
         choice(@"Motion style",@"Dip edge or rotate",@"gyroStyle",@[@"Bank",@"Wheel"]),
+        choice(@"Tilt curve",@"Smooth is gentle near center",@"gyroCurve",@[@"Smooth",@"Direct"]),
         range(@"Sensitivity",@"Step · full turn angle",@"gyroSens",0,10),
         range(@"Deadzone",@"Center • 0.5° steps",@"gyroDead",0,6),
         choice(@"Steering meter",@"Tilt and stick output",@"gyroMeter")]];
@@ -424,6 +428,7 @@ UIView *NFSOptions(NFSPage page, Change changed) {
     return NFSStack(@[group(@"DRIVING",@"steeringwheel",drive),
         group(@"TOUCH HUD",@"hand.tap",@[
             range(@"Button size",@"Thumb controls",@"scale",.88,1.12),
+            choice(@"Control height",@"Raise to keep the map clear",@"hudLift",@[@"Low",@"Mid",@"High"]),
             range(@"HUD opacity",@"Control visibility",@"opacity",.1,1),
             choice(@"Secondary buttons",@"X, Y, Map, L and R",@"hudSecondary",@[@"Follow HUD",@"Dim",@"Hide"]),
             choice(@"Haptics",@"Light tap on press",@"haptics"),editor]),

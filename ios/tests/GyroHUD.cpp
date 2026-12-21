@@ -36,7 +36,9 @@ static NFSMotion pose(bool side,double recline,double bank,double wheel,double h
 
 static void gyroResponse() {
     NFSSteering s;
-    assert(!s.wheel && s.sensitivity==5 && s.dead==.5 && s.lock()==32);
+    assert(!s.wheel && s.sensitivity==5 && s.dead==.5 && s.curve==0 && s.lock()==50);
+    s.curve=1;
+    assert(s.lock()==32);
     assert(!s.response(.5) && !s.response(-.5));
     assert(std::abs(s.response(5)-.0723)<.0005);
     for (int step=0;step<=10;++step) for (int d=0;d<=12;++d) {
@@ -63,7 +65,7 @@ static void steering() {
     for (bool side:{true,false}) for (bool wheel:{false,true})
     for(int recline=0;recline<=90;++recline) for(double heading:{-127.,0.,63.}) {
         NFSSteering s;
-        s.wheel=wheel;
+        s.wheel=wheel; s.curve=count%2;
         auto motion=[&](double a,double t) {
             return pose(side,recline,wheel?0:a,wheel?a:0,heading,t);
         };
@@ -106,6 +108,74 @@ static void steering() {
         assert(!s.tilt({},true,2.01) && !s.ready);
     }
     std::printf("PASS %u style/landscape/posture/heading combinations, auto-center, recenter and staleness\n",count);
+}
+static void smoothCurve() {
+    NFSSteering s; // Smooth is the default
+    for (int step=0;step<=10;++step) for (int d=0;d<=12;++d) {
+        s.sensitivity=step; s.dead=d*.5;
+        const double lock=60.-2*step;
+        assert(s.lock()==lock);
+        float prev=0;
+        for (int i=0;i<=6200;++i) {
+            double a=i*.01; float v=s.response(a);
+            assert(std::isfinite(v) && v>=prev && v<=1 && s.response(-a)==-v);
+            if (a<=s.dead) assert(!v);
+            if (a>=lock) assert(v==1);
+            assert(v-prev<.0015);
+            prev=v;
+        }
+    }
+    s.sensitivity=5; s.dead=0;
+    assert(!s.response(.9));                              // 2% of 50 deg
+    assert(std::abs(s.response(20)-.25)<1e-6);           // 40% -> 25%
+    assert(std::abs(s.response(37.5)-.50)<1e-6);         // 75% -> 50%
+    assert(s.response(50)==1 && s.response(-80)==-1);
+    // Arrows: build up, flip at once, settle back instead of snapping.
+    NFSSteering a;
+    for (int i=0;i<16;++i) a.ramp(false,true,.01);
+    assert(std::abs(a.arrow-1)<1e-5);
+    a.ramp(false,false,.04); assert(std::abs(a.arrow-.5)<1e-5);
+    a.ramp(false,false,.05); assert(a.arrow==0);
+    a.ramp(false,true,.08); assert(a.arrow>0);
+    a.ramp(true,false,.01); assert(a.arrow<0 && a.arrow>-.1);
+    // Stick axis: small dead zone, symmetric, saturates.
+    assert(!NFSSteering::stickAxis(5,72) && NFSSteering::stickAxis(72,72)==1 && NFSSteering::stickAxis(-200,72)==-1);
+    std::puts("PASS 143 smooth curves, anchor points, arrow ramp and stick axis");
+}
+static void joystickLayout() {
+    for (int style:{0,1,2}) for (bool gyro:{false,true}) for (double lift:{0.,96.,170.}) {
+        Layout l; l.lift=lift;
+        l.arrange(1194,814,1,gyro,style,false,false,false,false);
+        const bool stick=!gyro && style==Joystick;
+        assert(bool(l.target[Stick].w)==stick);
+        assert(bool(l.target[Gas].w)==!stick && bool(l.target[Brake].w)==!stick);
+        assert(l.target[Nitro].w && l.target[Drift].w && l.target[Minus].w && l.target[Pause].w);
+        for (int z=0;z<Start;++z) {
+            const Box& b=l.target[z];
+            if (!b.w) continue;
+            assert(b.x>=0 && b.y>=0 && b.x+b.w<=1194+1e-9 && b.y+b.h<=814+1e-9);
+        }
+        // The lift clears the bottom band by at least its height.
+        for (int z:{Gas,Nitro,Brake,Drift,Left,Right,Slider,Stick})
+            if (l.target[z].w) assert(l.target[z].y+l.target[z].h<=814-24-lift+1e-9);
+        if (stick) {
+            Contacts c; NFSCockpit cockpit;
+            int dummy=0; const void *id=&dummy;
+            Box b=l.target[Stick];
+            double x=b.x+b.w/2,y=b.y+b.h/2;
+            assert(c.begin(id,Stick,x,y,l));
+            c.update(id,x+72,y-72,false,false,l,cockpit);
+            assert(c.stickX==1 && c.stickY==-1);
+            NFSIOSFrame f{}; c.read(f);
+            assert((f.buttons&cafe::os::vpad::kZR) && !(f.buttons&cafe::os::vpad::kZL));
+            c.update(id,x,y+60,false,false,l,cockpit);
+            NFSIOSFrame g{}; c.read(g);
+            assert((g.buttons&cafe::os::vpad::kZL) && !(g.buttons&cafe::os::vpad::kZR));
+            c.update(id,x,y,true,false,l,cockpit);
+            assert(!c.holds[Stick] && !c.stickX && !c.stickY);
+        }
+    }
+    std::puts("PASS joystick style, control height lift and stick gas/brake");
 }
 static void opacityTests() {
     using Fields=std::map<std::string,double>;
@@ -241,4 +311,4 @@ static void editor() {
     p.set(-1,5,88); assert(p.nx==0 && p.ny==1 && p.s==1.6);
     std::printf("PASS %u key/size/layout cases with edge clamps, resets, menu isolation and hit checks\n",cases);
 }
-int main() { gyroResponse(); steering(); editor(); opacityTests(); meterTests(); }
+int main() { gyroResponse(); steering(); smoothCurve(); joystickLayout(); editor(); opacityTests(); meterTests(); }

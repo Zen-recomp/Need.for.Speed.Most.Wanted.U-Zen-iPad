@@ -30,9 +30,22 @@ struct NFSSteering {
     Axis right0{},up0{};
     double start{},last{},dead=.5,angle{};
     int sensitivity=5;
+    // 0 = Smooth: gentle near center, full lock at 60-2*step degrees (50 at 5).
+    // 1 = Direct: one power curve, full lock at 42-2*step degrees (32 at 5).
+    int curve=0;
     bool wheel{},ready{},side{};
-    static constexpr int lockFor(int step) { return 42-2*std::clamp(step,0,10); }
-    int lock() const { return lockFor(sensitivity); }
+    static constexpr int lockFor(int step,int curve=1) {
+        return (curve==0?60:42)-2*std::clamp(step,0,10);
+    }
+    int lock() const { return lockFor(sensitivity,curve); }
+    // Smooth curve: fraction of full lock -> stick. Piecewise linear, clamped.
+    static double smooth(double u) {
+        constexpr double x[]={0,.02,.40,.75,1}, y[]={0,0,.25,.50,1};
+        if (u<=x[1]) return 0;
+        for (int i=2;i<5;++i)
+            if (u<=x[i]) return y[i-1]+(y[i]-y[i-1])*(u-x[i-1])/(x[i]-x[i-1]);
+        return 1;
+    }
     void reset() { ready=false; angle=start=last=0; }
     static double twist(Axis r,Axis u,Axis r0,Axis u0) {
         return std::atan2(u.dot(r0)-r.dot(u0),r.dot(r0)+u.dot(u0));
@@ -41,7 +54,7 @@ struct NFSSteering {
     float response(double degrees) const {
         const double zone=std::clamp(dead,0.,6.);
         double u=std::clamp((std::abs(degrees)-zone)/(lock()-zone),0.,1.);
-        return float(std::copysign(std::pow(u,1.35),degrees));
+        return float(std::copysign(curve==0?smooth(u):std::pow(u,1.35),degrees));
     }
     float tilt(const NFSMotion& m,bool topOnRight,double now,bool instant=false) {
         if (!m.fresh(now)) { reset(); return 0; }
@@ -76,11 +89,22 @@ struct NFSSteering {
         return tilt({{s,0,-c},{-c,0,-s},time},side,now);
     }
     float arrow{};
+    // Arrows build up over 0.16 s, flip sides at once and settle back over
+    // 0.08 s, so a quick tap is a nudge and a release never snaps the car.
     float ramp(bool left, bool right, double dt) {
         int dir=int(right)-int(left);
-        if (!dir || dir*arrow < 0) arrow=0;
-        arrow=std::clamp(arrow+float(dir*std::clamp(dt,0.,.05)/.16),-1.f,1.f);
+        double step=std::clamp(dt,0.,.05);
+        if (dir*arrow < 0) arrow=0;
+        if (dir) arrow=std::clamp(arrow+float(dir*step/.16),-1.f,1.f);
+        else arrow=arrow>0?std::max(0.f,arrow-float(step/.08)):std::min(0.f,arrow+float(step/.08));
         return arrow;
+    }
+    // Floating stick: x steers, y beyond the threshold is gas (up) or brake (down).
+    static float stickAxis(double d,double radius) {
+        double v=std::clamp(d/std::max(1.,radius),-1.,1.);
+        double zone=.08;
+        if (std::abs(v)<=zone) return 0;
+        return float(std::copysign((std::abs(v)-zone)/(1-zone),v));
     }
     static float slider(double x,double midpoint,double halfWidth) {
         return float(std::clamp((x-midpoint)/std::max(1.,halfWidth),-1.,1.));

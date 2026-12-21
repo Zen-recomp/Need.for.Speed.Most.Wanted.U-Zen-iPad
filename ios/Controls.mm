@@ -54,7 +54,8 @@ BOOL saveLayout(BOOL gyro,const Overrides& layout) {
 
 @interface NFSOverlay : UIView {
 @public
-    BOOL active,connected,raw,pad,slider,gas,haptics,folded;
+    BOOL active,connected,raw,pad,gas,haptics,folded;
+    int slider;
     uint32_t mode;
     uint64_t epoch,sequence;
     Contacts fingers;
@@ -82,7 +83,7 @@ BOOL saveLayout(BOOL gyro,const Overrides& layout) {
     UIInterfaceOrientation orientation;
     CMMotionManager *motion;
     UIImpactFeedbackGenerator *feedback;
-    UIView *drawer,*knob;
+    UIView *drawer,*knob,*stickBase;
     UILabel *titleHint,*gyroHint;
     NFSHUDKey *keys[Count];
 }
@@ -108,6 +109,12 @@ static NFSOverlay *overlay;
         knob.layer.cornerRadius=13.5; knob.backgroundColor=NFSCyan();
         knob.layer.borderWidth=2; knob.layer.borderColor=UIColor.whiteColor.CGColor;
         [self addSubview:knob];
+        stickBase=[[UIView alloc] initWithFrame:CGRectMake(0,0,2*Contacts::stickRadius,2*Contacts::stickRadius)];
+        stickBase.userInteractionEnabled=NO; stickBase.hidden=YES;
+        stickBase.layer.cornerRadius=Contacts::stickRadius;
+        stickBase.layer.borderWidth=2; stickBase.layer.borderColor=[UIColor colorWithWhite:1 alpha:.55].CGColor;
+        stickBase.backgroundColor=[UIColor colorWithRed:.02 green:.05 blue:.08 alpha:.28];
+        [self insertSubview:stickBase belowSubview:knob];
         titleHint=hint(@"Tap anywhere to start");
         gyroHint=hint(@"Hold still to center");
         [self addSubview:titleHint]; [self addSubview:gyroHint];
@@ -151,6 +158,7 @@ static NFSOverlay *overlay;
     steering.wheel=NFSValue(@"gyroStyle")!=0;
     steering.sensitivity=int(NFSValue(@"gyroSens"));
     steering.dead=NFSValue(@"gyroDead");
+    steering.curve=int(NFSValue(@"gyroCurve"));
     showMeter=NFSValue(@"gyroMeter")!=0;
     if (showMeter && !meter) {
         meter=[[NFSGyroMeter alloc] initWithFrame:CGRectMake(0,0,180,24)];
@@ -160,7 +168,9 @@ static NFSOverlay *overlay;
     secondary=static_cast<Secondary>(int(NFSValue(@"hudSecondary")));
     opacity=std::clamp(NFSValue(@"opacity"),.1,1.);
     size=std::clamp(NFSValue(@"scale"),.88,1.12);
-    slider=NFSValue(@"slider")!=0; gas=NFSValue(@"gas")!=0;
+    slider=std::clamp(int(NFSValue(@"slider")),0,2); gas=NFSValue(@"gas")!=0;
+    constexpr double lifts[]={0,96,170};
+    layout.lift=lifts[std::clamp(int(NFSValue(@"hudLift")),0,2)];
     pad=NFSValue(@"pad")!=0; raw=NFSValue(@"raw")!=0;
     haptics=NFSValue(@"haptics")!=0;
     [self setNeedsLayout]; [self updateKeys];
@@ -324,6 +334,8 @@ static NFSOverlay *overlay;
     tools.frame=CGRectMake(origin.x+(safeSize.width-width)*.5,
         origin.y+(lowBar?safeSize.height*.43:86),width,114);
     if (!layout.target[selectedKey].w) selectedKey=cockpit.menu()?Accept:Gas;
+    // Joystick style has no Gas key: fall back to the first visible one.
+    for (int z=0;z<Start && !layout.target[selectedKey].w;++z) selectedKey=z;
     Box b=layout.target[selectedKey];
     ring.frame=CGRectMake(origin.x+b.x,origin.y+b.y,b.w,b.h);
     NSString *name=entryName(selectedKey,false);
@@ -423,8 +435,12 @@ static NFSOverlay *overlay;
             menu:cockpit.menu() paused:cockpit.paused scale:self.window.screen.scale ?: UIScreen.mainScreen.scale];
     }
     meter.center=CGPointMake(CGRectGetMidX(b),origin.y+43);
-    knob.hidden=keys[Slider].hidden; knob.alpha=keys[Slider].alpha;
-    if (!knob.hidden) {
+    knob.hidden=keys[Slider].hidden && keys[Stick].hidden;
+    knob.alpha=keys[Slider].hidden?keys[Stick].alpha:keys[Slider].alpha;
+    if (!keys[Stick].hidden) {
+        CGFloat d=44;
+        knob.bounds=CGRectMake(0,0,d,d); knob.layer.cornerRadius=d*.5;
+    } else if (!knob.hidden) {
         CGFloat d=27*layout.target[Slider].w/185.;
         knob.bounds=CGRectMake(0,0,d,d); knob.layer.cornerRadius=d*.5;
     }
@@ -438,7 +454,15 @@ static NFSOverlay *overlay;
     BOOL cruise=gas && !cockpit.title && !cockpit.menu() && !drawer && !tools && !fingers.holds[Brake];
     for (int z=0;z<Start;++z)
         [keys[z] press:fingers.holds[z]>0 cruise:z==Gas && cruise];
-    if (!knob.hidden) {
+    stickBase.hidden=keys[Stick].hidden || !fingers.holds[Stick];
+    if (!keys[Stick].hidden) {
+        Box b=layout.target[Stick];
+        CGPoint c=fingers.holds[Stick]
+            ? CGPointMake(origin.x+fingers.stickX0,origin.y+fingers.stickY0)
+            : CGPointMake(origin.x+b.x+b.w/2,origin.y+b.y+b.h/2);
+        stickBase.center=c;
+        knob.center=CGPointMake(c.x+fingers.stickX*Contacts::stickRadius,c.y+fingers.stickY*Contacts::stickRadius);
+    } else if (!knob.hidden) {
         Box b=layout.target[Slider];
         knob.center=CGPointMake(origin.x+b.x+b.w/2+fingers.slide*b.w*(.5-24./185.),origin.y+b.y+b.h/2);
     }
@@ -461,7 +485,7 @@ static NFSOverlay *overlay;
         double x=p.x-origin.x,y=p.y-origin.y;
         int z=layout.hit(x,y,cockpit.title && !cockpit.menu());
         if (z<0) continue;
-        if (haptics && z!=Slider) [feedback impactOccurredWithIntensity:.52];
+        if (haptics && z!=Slider && z!=Stick) [feedback impactOccurredWithIntensity:.52];
         if (z==Gear) { [self openDrawer]; return; }
         if (z==Pause || z==Pad || z==Minus) {
             [self cancelContacts];
@@ -475,7 +499,7 @@ static NFSOverlay *overlay;
             [self setNeedsLayout]; [self layoutIfNeeded]; return;
         }
         if (z==Swipe && !folded) { folded=YES; [self setNeedsLayout]; }
-        if (z==Gas || z==Brake || z==Left || z==Right || z==Slider) cockpit.title=false;
+        if (z==Gas || z==Brake || z==Left || z==Right || z==Slider || z==Stick) cockpit.title=false;
         fingers.begin((__bridge const void *)t,z,x,y,layout);
     }
     [self updateKeys];
@@ -512,7 +536,8 @@ static NFSOverlay *overlay;
         f.lx=steering.tilt(sample,orientation==UIInterfaceOrientationLandscapeLeft,now);
         // Let tilt calibrate without treating a shift in grip as a start command.
         if (cockpit.title) f.lx=0;
-    } else f.lx=slider?fingers.slide:steering.ramp(fingers.holds[Left],fingers.holds[Right],last?now-last:1./60);
+    } else if (slider==Joystick) f.lx=fingers.stickX;
+    else f.lx=slider?fingers.slide:steering.ramp(fingers.holds[Left],fingers.holds[Right],last?now-last:1./60);
     last=now;
     cockpit.drive(f,gas,now);
     if (title!=cockpit.title || ready!=steering.ready) [self updateKeys];

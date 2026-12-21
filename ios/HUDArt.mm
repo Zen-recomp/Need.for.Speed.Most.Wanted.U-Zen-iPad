@@ -120,6 +120,15 @@ UIImage *art(int z,CGSize d,CGSize pixels,CGFloat scale,BOOL menu,BOOL paused,BO
         UIColor *accent=tone(z),*white=UIColor.whiteColor;
         if (z==Gas || z==Brake) { pedal(d,z==Brake,hot); return; }
         if (z==Left || z==Right) { steering(d,z==Right,hot); return; }
+        if (z==Stick) {
+            // Resting spot of the floating stick. It follows the thumb while held.
+            CGFloat r=MIN(d.width,d.height)*.5-12;
+            glass([UIBezierPath bezierPathWithOvalInRect:CGRectMake(x-r,y-r,2*r,2*r)],accent,hot);
+            [[UIColor colorWithWhite:1 alpha:.40] setFill];
+            UIRectFill(CGRectMake(x-r+14,y-1,2*r-28,2)); UIRectFill(CGRectMake(x-1,y-r+14,2,2*r-28));
+            text(@"GAS",x,y-r*.62,11,white); text(@"BRAKE",x,y+r*.62,11,white);
+            return;
+        }
         BOOL circle=z==Nitro || z==Drift || z==Accept || z==Cancel || (menu && (z==X || z==Y));
         CGRect r=circle?CGRectMake(x-y+5,5,d.height-10,d.height-10):
             CGRectInset(CGRectMake(0,0,d.width,d.height),3,z==Slider?y-19:5);
