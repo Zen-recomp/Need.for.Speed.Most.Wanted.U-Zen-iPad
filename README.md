@@ -128,7 +128,7 @@ You do **not** need a Mac or to upload the 4.5 GB `.wua` — compiling the `.ipa
 1. Create a **private** copy of this repository on your own GitHub account *(the workflow automatically refuses to run on public repos so your game files stay strictly private)*.
 2. Extract `code/Hawaii.rpx` (~16 MB) from your own US v0 `.wua` (e.g. via Cemu Title Manager or `wua_extract`) and place it at `private/Hawaii.rpx` inside your **private** repo.
 3. Open **Actions → Build iPad IPA (Private Repo Only) → Run workflow** (uses GitHub's free `macos-15` Apple Silicon runner + pre-built open-source `device-deps-full.tar.gz`).
-4. Download your personal `NFS-Most-Wanted-iPad-unsigned.ipa` artifact (auto-expires after 1 day), delete `private/Hawaii.rpx`, and sideload the `.ipa` from Windows using **Sideloadly**.
+4. Download your personal `NFS-Most-Wanted-iPad-unsigned.ipa` artifact (auto-expires after 1 day), sideload it from Windows using **Sideloadly**, then delete your private repository so no game file stays online.
 
 ---
 
